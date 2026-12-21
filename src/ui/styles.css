@@ -136,3 +136,7 @@ a { color: var(--event); }
 .linklike:disabled { opacity: 1; cursor: default; }
 .row.plain { border: none; background: none; padding: 0; text-align: left; gap: 12px; font-size: 15px; }
 .ev .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.check.small { width: 36px; height: 36px; margin-left: -6px; }
+.box.sm { width: 18px; height: 18px; border-radius: 5px; }
+.iconbtn.tiny { width: 36px; height: 36px; background: none; flex: none; }
+.someday.drop { background: var(--event-soft); }

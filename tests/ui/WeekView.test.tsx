@@ -1,0 +1,74 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import WeekView from '../../src/ui/WeekView';
+import { emptyData, type AppData, type Task } from '../../src/domain/types';
+import { atTime, parseISODate } from '../../src/domain/dates';
+import type { CalEvent } from '../../src/domain/schedule';
+import { makeServices, renderWith } from './helpers';
+
+let n = 0;
+const ev = (date: string, from: string, to: string, title: string): CalEvent => ({ id: String(n++), calendarId: 'primary', title, start: atTime(date, from), end: atTime(date, to), allDay: false });
+const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, updatedAt: 1, title: id, date: '2026-12-21', durationMin: 30, done: false, ...extra });
+
+function setup(data: AppData = emptyData(0), events: CalEvent[] = []) {
+  const s = makeServices({ data, events });
+  renderWith(<WeekView />, s.services);
+  return s;
+}
+const day = (label: RegExp) => screen.getByRole('region', { name: label });
+
+test('Unterricht wird pro Tag zusammengefasst, Absagen zählen nicht', async () => {
+  const D = '2026-12-21';
+  setup(emptyData(0), [
+    ev(D, '14:00', '14:45', 'Unterricht: A'), ev(D, '14:45', '15:30', 'Unterricht: B'),
+    ev(D, '16:15', '16:45', 'Probestunde: C'), ev(D, '17:00', '17:45', 'Schüler abgesagt – Unterricht: D'),
+    ev(D, '17:45', '18:30', 'Unterricht: E'), ev(D, '09:00', '09:30', 'Zahnarzt'),
+  ]);
+  const mo = day(/Montag/);
+  expect(await within(mo).findByText('Unterricht · 4 Stunden · 14:00–18:30')).toBeInTheDocument();
+  expect(within(mo).getByText('09:00 Zahnarzt')).toBeInTheDocument();
+});
+
+test('eine Stunde in der Einzahl', async () => {
+  setup(emptyData(0), [ev('2026-12-22', '15:00', '15:45', 'Unterricht: A')]);
+  expect(await within(day(/Dienstag/)).findByText('Unterricht · 1 Stunde · 15:00–15:45')).toBeInTheDocument();
+});
+
+test('ganztägiger Termin erscheint an jedem seiner Tage', async () => {
+  const e: CalEvent = { id: 'x', calendarId: 'p', title: 'Weihnachten', allDay: true, start: parseISODate('2026-12-25'), end: parseISODate('2026-12-27') };
+  setup(emptyData(0), [e]);
+  expect(await within(day(/Freitag/)).findByText('Weihnachten')).toBeInTheDocument();
+  expect(within(day(/Samstag/)).getByText('Weihnachten')).toBeInTheDocument();
+  expect(within(day(/Sonntag/)).queryByText('Weihnachten')).not.toBeInTheDocument();
+});
+
+test('„Verschieben auf…“ legt die Aufgabe auf einen anderen Tag', async () => {
+  const d = emptyData(0);
+  d.tasks.a = task('Paket abholen', { id: 'a' });
+  const { services } = setup(d);
+  await userEvent.click(screen.getByRole('button', { name: 'Verschieben: Paket abholen' }));
+  await userEvent.click(screen.getByRole('button', { name: /^Mi/ }));
+  expect(services.store.get().tasks.a.date).toBe('2026-12-23');
+  expect(within(day(/Mittwoch/)).getByText('Paket abholen')).toBeInTheDocument();
+});
+
+test('„Irgendwann“ zeigt Aufgaben ohne Tag und nimmt verschobene auf', async () => {
+  const d = emptyData(0);
+  d.tasks.f = task('Fotos sortieren', { id: 'f', date: null });
+  d.tasks.p = task('Paket', { id: 'p' });
+  const { services } = setup(d);
+  expect(within(day(/Irgendwann/)).getByText('Fotos sortieren')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Verschieben: Paket' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Irgendwann' }));
+  expect(services.store.get().tasks.p.date).toBeNull();
+});
+
+test('vor und zurück zwischen Wochen', async () => {
+  setup();
+  expect(screen.getByText('21. Dez. – 27. Dez.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+  expect(screen.getByText('28. Dez. – 3. Jan.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Vorige Woche' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Vorige Woche' }));
+  expect(screen.getByText('14. Dez. – 20. Dez.')).toBeInTheDocument();
+});
