@@ -1,0 +1,91 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import TodayView from '../../src/ui/TodayView';
+import { emptyData, type AppData, type Task } from '../../src/domain/types';
+import { atTime } from '../../src/domain/dates';
+import type { CalEvent } from '../../src/domain/schedule';
+import { makeServices, renderWith } from './helpers';
+
+const D = '2026-12-21';
+const ev = (id: string, from: string, to: string, title: string): CalEvent => ({ id, calendarId: 'primary', title, start: atTime(D, from), end: atTime(D, to), allDay: false });
+const task = (id: string, extra: Partial<Task> = {}): Task => ({ id, updatedAt: 1, title: id, date: D, durationMin: 30, done: false, ...extra });
+
+function setup(data: AppData = emptyData(0), events: CalEvent[] = []) {
+  const s = makeServices({ data, events });
+  renderWith(<TodayView />, s.services);
+  return s;
+}
+
+test('Unterrichtsstunde verlinkt aufs Unterrichtsboard', async () => {
+  setup(emptyData(0), [ev('1', '14:00', '14:45', 'Unterricht: Lena')]);
+  const link = await screen.findByRole('link', { name: /Lena/ });
+  expect(link).toHaveAttribute('href', 'https://claude.ai/artifact/Qv6x2wu9nzC1MyHmeJDmEY');
+  expect(link).toHaveTextContent('Unterricht');
+});
+
+test('abgesagte Stunde zeigt „Schüler abgesagt“', async () => {
+  setup(emptyData(0), [ev('1', '17:00', '17:45', 'Schüler abgesagt – Unterricht: Jonas')]);
+  const link = await screen.findByRole('link', { name: /Jonas/ });
+  expect(link).toHaveTextContent('Schüler abgesagt');
+});
+
+test('freie Lücke wird angezeigt', async () => {
+  setup(emptyData(0), [ev('1', '14:00', '15:30', 'Unterricht: A'), ev('2', '16:15', '17:00', 'Unterricht: B')]);
+  expect(await screen.findByText('frei 15:30–16:15')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Hier einplanen' })).toBeInTheDocument();
+});
+
+test('privater Termin erscheint mit Uhrzeit', async () => {
+  setup(emptyData(0), [ev('1', '09:00', '09:30', 'Zahnarzt')]);
+  expect(await screen.findByText('Zahnarzt')).toBeInTheDocument();
+  expect(screen.getByText('09:00')).toBeInTheDocument();
+});
+
+test('Routine abhaken setzt den Haken für heute', async () => {
+  const d = emptyData(0);
+  d.routines.r = { id: 'r', updatedAt: 1, title: 'Morgenroutine', weekdays: [0], order: 0 };
+  const { services } = setup(d);
+  await userEvent.click(screen.getByRole('button', { name: /Morgenroutine/ }));
+  expect(services.store.get().routineChecks['r_2026-12-21'].done).toBe(true);
+  expect(screen.getByText('1/1 geschafft')).toBeInTheDocument();
+});
+
+test('„Auf heute“ holt eine überfällige Aufgabe auf heute', async () => {
+  const d = emptyData(0);
+  d.tasks.alt = task('Stromrechnung', { id: 'alt', date: '2026-12-19' });
+  const { services } = setup(d);
+  const box = screen.getByRole('heading', { name: /Überfällig/ }).closest('section')!;
+  await userEvent.click(within(box).getByRole('button', { name: 'Auf heute' }));
+  expect(services.store.get().tasks.alt.date).toBe(D);
+  expect(screen.queryByRole('heading', { name: /Überfällig/ })).not.toBeInTheDocument();
+});
+
+test('Aufgabe abhaken setzt done und doneAt', async () => {
+  const d = emptyData(0);
+  d.tasks.a = task('Mama anrufen', { id: 'a' });
+  const { services } = setup(d);
+  await userEvent.click(screen.getByRole('button', { name: 'Erledigt: Mama anrufen' }));
+  expect(services.store.get().tasks.a.done).toBe(true);
+  expect(services.store.get().tasks.a.doneAt).toBe(1000);
+});
+
+test('„In Kalender eintragen“ legt den Termin an und merkt die ID', async () => {
+  const d = emptyData(0);
+  d.tasks.g = task('Geschenke', { id: 'g', time: '18:30' });
+  d.tasks.k = task('Kalender', { id: 'k', time: '11:00', calendarEventId: 'x' });
+  d.tasks.o = task('Ohne Zeit', { id: 'o' });
+  const { services, calendar } = setup(d);
+  expect(screen.getAllByRole('button', { name: 'In Kalender eintragen' })).toHaveLength(1);
+  expect(screen.getByText('✓ im Kalender')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'In Kalender eintragen' }));
+  expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 'g' }));
+  expect(services.store.get().tasks.g.calendarEventId).toBe('ev-neu');
+});
+
+test('ohne Verbindung keine Bearbeitungsknöpfe', () => {
+  const d = emptyData(0);
+  d.tasks.a = task('Mama anrufen', { id: 'a' });
+  const s = makeServices({ data: d, readOnly: true });
+  renderWith(<TodayView />, s.services);
+  expect(screen.getByRole('button', { name: 'Erledigt: Mama anrufen' })).toBeDisabled();
+});
