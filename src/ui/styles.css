@@ -153,3 +153,4 @@ a { color: var(--event); }
   .day .wtask { position: relative; }
 }
 .day .wtask .linklike, .day .pill { word-break: normal; overflow-wrap: break-word; hyphens: auto; min-width: 0; }
+.banner:has(button), .toast { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
