@@ -1,5 +1,147 @@
-import type { ID, Task } from '../domain/types';
+import { useState } from 'react';
+import { useServices, useStore } from './useStore';
+import { DEFAULT_DURATION_MIN, newId, type ID, type Task } from '../domain/types';
+import { toISODate } from '../domain/dates';
+import { patchTask, putTask } from './actions';
 
-export default function TaskEditor(_: { taskId?: ID; initial?: Partial<Task>; onClose(): void }) {
-  return <div />;
+type Phase = 'edit' | 'askMove' | 'askDelete' | 'gone' | 'busy';
+
+export default function TaskEditor({ taskId, initial, onClose }: { taskId?: ID; initial?: Partial<Task>; onClose(): void }) {
+  const { calendar, today } = useServices();
+  const { data, update } = useStore();
+  const existing = taskId ? data.tasks[taskId] : undefined;
+  const start: Task = existing ?? {
+    id: newId(), updatedAt: 0, title: '', date: toISODate(today()), durationMin: DEFAULT_DURATION_MIN, done: false, ...initial,
+  };
+  const [title, setTitle] = useState(start.title);
+  const [someday, setSomeday] = useState(start.date === null);
+  const [date, setDate] = useState(start.date ?? toISODate(today()));
+  const [time, setTime] = useState(start.time ?? '');
+  const [duration, setDuration] = useState(String(start.durationMin));
+  const [note, setNote] = useState(start.note ?? '');
+  const [phase, setPhase] = useState<Phase>('edit');
+  const [error, setError] = useState('');
+
+  const draft = (): Task => ({
+    ...start,
+    title: title.trim(),
+    date: someday ? null : date,
+    time: !someday && time ? time : undefined,
+    durationMin: Math.max(5, Number(duration) || DEFAULT_DURATION_MIN),
+    note: note.trim() || undefined,
+  });
+  const linked = !!existing?.calendarEventId;
+  const timeChanged = (t: Task) => t.date !== existing?.date || t.time !== existing?.time || t.durationMin !== existing?.durationMin;
+
+  const fail = () => { setError('Google Kalender hat gerade nicht geantwortet. Bitte später noch einmal versuchen.'); setPhase('edit'); };
+
+  async function syncCalendar(t: Task) {
+    setPhase('busy');
+    try {
+      if (!t.time) {
+        await calendar.deleteTaskEvent(existing!.calendarEventId!);
+        update(putTask({ ...t, calendarEventId: undefined }));
+        return onClose();
+      }
+      const r = await calendar.moveTaskEvent(existing!.calendarEventId!, t);
+      if (r === 'gone') {
+        update(putTask({ ...t, calendarEventId: undefined }));
+        return setPhase('gone');
+      }
+      update(putTask(t));
+      onClose();
+    } catch { fail(); }
+  }
+
+  async function save(withCalendar = false) {
+    const t = draft();
+    if (!t.title) return setError('Bitte einen Titel eingeben.');
+    if (linked) {
+      if (timeChanged(t)) return setPhase('askMove');
+      return syncCalendar(t);
+    }
+    update(putTask(t));
+    if (withCalendar && t.time) {
+      setPhase('busy');
+      try {
+        const eventId = await calendar.createTaskEvent(t);
+        update(patchTask(t.id, { calendarEventId: eventId }));
+      } catch { return fail(); }
+    }
+    onClose();
+  }
+
+  async function remove(alsoCalendar: boolean) {
+    if (alsoCalendar) {
+      setPhase('busy');
+      try { await calendar.deleteTaskEvent(existing!.calendarEventId!); } catch { return fail(); }
+    }
+    update(patchTask(start.id, { deleted: true, calendarEventId: undefined }));
+    onClose();
+  }
+
+  return (
+    <div className="backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="te-title">
+        <div className="sheet-head">
+          <h2 id="te-title">{existing ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}</h2>
+          <button className="iconbtn" aria-label="Schließen" onClick={onClose}>×</button>
+        </div>
+
+        {phase === 'gone' ? (
+          <div className="confirm">
+            <span>Termin war im Kalender schon gelöscht.</span>
+            <span className="hint">Die Aufgabe ist gespeichert, aber nicht mehr mit dem Kalender verknüpft.</span>
+            <div className="actions"><button className="btn primary" onClick={onClose}>OK</button></div>
+          </div>
+        ) : (
+          <>
+            <label className="field">Titel
+              <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!existing} />
+            </label>
+            <label className="row plain"><input type="checkbox" checked={someday} onChange={(e) => setSomeday(e.target.checked)} /> Irgendwann</label>
+            {!someday && (
+              <div className="fields">
+                <label className="field">Tag<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+                <label className="field">Uhrzeit<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+                <label className="field">Dauer (min)<input type="number" min={5} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
+              </div>
+            )}
+            <label className="field">Notiz<textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
+            {error && <p className="hint" role="alert">{error}</p>}
+
+            {phase === 'askMove' && (
+              <div className="confirm">
+                <span>Termin im Kalender auch verschieben?</span>
+                <div className="actions">
+                  <button className="btn primary" onClick={() => syncCalendar(draft())}>Ja</button>
+                  <button className="btn" onClick={() => { update(putTask(draft())); onClose(); }}>Nein</button>
+                </div>
+              </div>
+            )}
+            {phase === 'askDelete' && (
+              <div className="confirm">
+                <span>Termin im Kalender auch löschen?</span>
+                <div className="actions">
+                  <button className="btn primary" onClick={() => remove(true)}>Ja</button>
+                  <button className="btn" onClick={() => remove(false)}>Nein</button>
+                </div>
+              </div>
+            )}
+            {(phase === 'edit' || phase === 'busy') && (
+              <div className="actions">
+                <button className="btn primary" disabled={phase === 'busy'} onClick={() => save()}>Speichern</button>
+                {!linked && !someday && time && (
+                  <button className="btn event" disabled={phase === 'busy'} onClick={() => save(true)}>Speichern + in Kalender</button>
+                )}
+                {existing && (
+                  <button className="btn danger" disabled={phase === 'busy'} onClick={() => (linked ? setPhase('askDelete') : remove(false))}>Löschen</button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
 }
