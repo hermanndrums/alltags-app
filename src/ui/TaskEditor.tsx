@@ -6,7 +6,7 @@ import { patchTask, putTask } from './actions';
 
 type Phase = 'edit' | 'askMove' | 'askDelete' | 'gone' | 'busy';
 
-export default function TaskEditor({ taskId, initial, onClose }: { taskId?: ID; initial?: Partial<Task>; onClose(): void }) {
+export default function TaskEditor({ taskId, initial, onClose, onSaved }: { taskId?: ID; initial?: Partial<Task>; onClose(): void; onSaved?: (t: Task) => void }) {
   const { calendar, today } = useServices();
   const { data, update } = useStore();
   const existing = taskId ? data.tasks[taskId] : undefined;
@@ -61,6 +61,7 @@ export default function TaskEditor({ taskId, initial, onClose }: { taskId?: ID; 
       return syncCalendar(t);
     }
     update(putTask(t));
+    onSaved?.(t);
     if (withCalendar && t.time) {
       setPhase('busy');
       try {

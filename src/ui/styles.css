@@ -140,3 +140,4 @@ a { color: var(--event); }
 .box.sm { width: 18px; height: 18px; border-radius: 5px; }
 .iconbtn.tiny { width: 36px; height: 36px; background: none; flex: none; }
 .someday.drop { background: var(--event-soft); }
+.field.grow { flex: 1; }
