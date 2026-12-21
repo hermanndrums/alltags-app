@@ -22,6 +22,8 @@ export interface GisLike {
 }
 
 const CONSENT_KEY = 'alltag.consented';
+const SESSION_KEY = 'alltag.session';
+const TOKEN_TIMEOUT_MS = 60_000;
 
 export function loadGisScript(): Promise<GisLike> {
   return new Promise((resolve, reject) => {
@@ -41,6 +43,7 @@ export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typ
   let token: string | null = null;
   let expiresAt = 0;
   let pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
+  let inFlight: Promise<string> | null = null;
   const listeners = new Set<(s: boolean) => void>();
 
   const setSignedIn = (t: string | null) => {
@@ -49,10 +52,20 @@ export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typ
     if (was !== (t !== null)) listeners.forEach((cb) => cb(t !== null));
   };
 
-  function initAuth(clientId: string) {
-    clientP = deps.loadGis().then((gis) =>
+  let clientId: string | null = null;
+
+  function initAuth(id: string) {
+    clientId = id;
+    getClient();
+  }
+
+  /** Lädt Googles Anmeldeskript; scheitert das (offline), wird es beim nächsten Versuch neu geladen. */
+  function getClient(): Promise<TokenClient> | null {
+    if (clientP || !clientId) return clientP;
+    const id = clientId;
+    const p = deps.loadGis().then((gis) =>
       gis.initTokenClient({
-        client_id: clientId,
+        client_id: id,
         scope: SCOPES,
         callback: (r) => {
           const p = pending; pending = null;
@@ -64,21 +77,34 @@ export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typ
         error_callback: () => { const p = pending; pending = null; p?.reject(new AuthRequiredError()); },
       }),
     );
+    p.catch(() => { if (clientP === p) clientP = null; });
+    clientP = p;
+    return p;
   }
 
-  async function requestToken(prompt: string): Promise<string> {
-    if (!clientP) throw new AuthRequiredError();
-    const client = await clientP;
-    return new Promise<string>((resolve, reject) => {
-      pending = { resolve, reject };
-      client.requestAccessToken({ prompt });
-    });
+  /** Nur eine Token-Anfrage gleichzeitig; Google antwortet manchmal nie, daher mit Zeitlimit. */
+  function requestToken(prompt: string): Promise<string> {
+    if (inFlight) return inFlight;
+    const client = getClient();
+    if (!client) return Promise.reject(new AuthRequiredError());
+    inFlight = client.then((c) => new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => { pending = null; reject(new AuthRequiredError()); }, TOKEN_TIMEOUT_MS);
+      pending = {
+        resolve: (t) => { clearTimeout(timer); resolve(t); },
+        reject: (e) => { clearTimeout(timer); reject(e); },
+      };
+      c.requestAccessToken({ prompt });
+    }));
+    const done = () => { inFlight = null; };
+    inFlight.then(done, done);
+    return inFlight;
   }
 
   async function signIn(): Promise<void> {
     const consented = deps.storage.getItem(CONSENT_KEY) === '1';
     const t = await requestToken(consented ? '' : 'consent');
     deps.storage.setItem(CONSENT_KEY, '1');
+    deps.storage.setItem(SESSION_KEY, '1');
     setSignedIn(t);
   }
 
@@ -107,6 +133,7 @@ export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typ
   }
 
   function signOut() {
+    deps.storage.removeItem(SESSION_KEY);
     setSignedIn(null);
   }
 
@@ -115,6 +142,7 @@ export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typ
     signIn,
     signOut,
     isSignedIn: () => token !== null,
+    hasSession: () => token !== null || deps.storage.getItem(SESSION_KEY) === '1',
     onAuthChange(cb: (s: boolean) => void) { listeners.add(cb); return () => listeners.delete(cb); },
     googleFetch,
   };
@@ -127,4 +155,4 @@ const defaultAuth = createAuth({
   fetchFn: (...a) => fetch(...a),
   storage: typeof localStorage !== 'undefined' ? localStorage : (undefined as any),
 });
-export const { initAuth, signIn, signOut, isSignedIn, onAuthChange, googleFetch } = defaultAuth;
+export const { initAuth, signIn, signOut, isSignedIn, hasSession, onAuthChange, googleFetch } = defaultAuth;

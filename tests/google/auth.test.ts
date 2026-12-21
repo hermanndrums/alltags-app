@@ -69,3 +69,76 @@ test('ohne Anmeldung wirft googleFetch AuthRequiredError', async () => {
   auth.initAuth('client');
   await expect(auth.googleFetch('https://x.test/a')).rejects.toBeInstanceOf(AuthRequiredError);
 });
+
+describe('Sitzung bleibt über Neustart und abgelaufenes Token hinweg', () => {
+  beforeEach(() => localStorage.clear());
+
+  test('gescheiterte Erneuerung beendet die Sitzung nicht', async () => {
+    const { gis } = fakeGis(['t1', null]);
+    const auth = createAuth({ loadGis: async () => gis, fetchFn: vi.fn().mockResolvedValue(res(401)), storage: localStorage });
+    auth.initAuth('client');
+    await auth.signIn();
+    await expect(auth.googleFetch('https://x.test/a')).rejects.toBeInstanceOf(AuthRequiredError);
+    expect(auth.hasSession()).toBe(true);
+  });
+
+  test('nach Neustart ist die Sitzung bekannt, ein Token aber noch nicht', async () => {
+    const { gis } = fakeGis(['t1']);
+    const a1 = createAuth({ loadGis: async () => gis, fetchFn: vi.fn(), storage: localStorage });
+    a1.initAuth('client');
+    await a1.signIn();
+    const a2 = createAuth({ loadGis: async () => gis, fetchFn: vi.fn(), storage: localStorage });
+    expect(a2.hasSession()).toBe(true);
+    expect(a2.isSignedIn()).toBe(false);
+  });
+
+  test('Abmelden beendet die Sitzung', async () => {
+    const { gis } = fakeGis(['t1']);
+    const auth = createAuth({ loadGis: async () => gis, fetchFn: vi.fn(), storage: localStorage });
+    auth.initAuth('client');
+    await auth.signIn();
+    auth.signOut();
+    expect(auth.hasSession()).toBe(false);
+  });
+});
+
+test('gleichzeitige Erneuerungen teilen sich eine Anfrage', async () => {
+  const { gis, prompts } = fakeGis(['t1', 't2', 't3']);
+  const fetchFn = vi.fn(async (_u: string, init: RequestInit) =>
+    res(new Headers(init.headers).get('Authorization') === 'Bearer t1' ? 401 : 200));
+  const auth = createAuth({ loadGis: async () => gis, fetchFn: fetchFn as any, storage: localStorage });
+  auth.initAuth('client');
+  await auth.signIn();
+  const [a, b] = await Promise.all([auth.googleFetch('https://x.test/a'), auth.googleFetch('https://x.test/b')]);
+  expect([a.status, b.status]).toEqual([200, 200]);
+  expect(prompts).toHaveLength(2);
+});
+
+test('antwortet Google nie, gibt die Erneuerung nach einer Minute auf', async () => {
+  vi.useFakeTimers();
+  try {
+    let calls = 0;
+    const gis: GisLike = { initTokenClient: (cfg) => ({ requestAccessToken() { if (calls++ === 0) setTimeout(() => cfg.callback({ access_token: 't1', expires_in: 3600 }), 0); } }) };
+    const auth = createAuth({ loadGis: async () => gis, fetchFn: vi.fn().mockResolvedValue(res(401)), storage: localStorage });
+    auth.initAuth('client');
+    const s = auth.signIn();
+    await vi.advanceTimersByTimeAsync(1);
+    await s;
+    const p = auth.googleFetch('https://x.test/a');
+    const check = expect(p).rejects.toBeInstanceOf(AuthRequiredError);
+    await vi.advanceTimersByTimeAsync(61_000);
+    await check;
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('offline gestartet: Anmeldung klappt später, sobald Google erreichbar ist', async () => {
+  const { gis } = fakeGis(['t1']);
+  const loadGis = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(gis);
+  const auth = createAuth({ loadGis, fetchFn: vi.fn(), storage: localStorage });
+  auth.initAuth('client');
+  await expect(auth.signIn()).rejects.toBeTruthy();
+  await auth.signIn();
+  expect(auth.isSignedIn()).toBe(true);
+});

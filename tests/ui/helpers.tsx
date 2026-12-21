@@ -21,8 +21,9 @@ export function memoryStore(initial: AppData = emptyData(0), opts: { readOnly?: 
   };
 }
 
-export function makeServices(o: { data?: AppData; events?: CalEvent[]; signedIn?: boolean; readOnly?: boolean } = {}) {
+export function makeServices(o: { data?: AppData; events?: CalEvent[]; signedIn?: boolean; session?: boolean; readOnly?: boolean } = {}) {
   let signedIn = o.signedIn ?? true;
+  let session = o.session ?? false;
   const authLs = new Set<(s: boolean) => void>();
   const calendar = {
     listCalendars: vi.fn(async () => [{ id: 'primary', name: 'Ich', color: '#2F5BD3', selected: true }]),
@@ -33,12 +34,14 @@ export function makeServices(o: { data?: AppData; events?: CalEvent[]; signedIn?
   };
   const services: Services = {
     store: memoryStore(o.data, { readOnly: o.readOnly, status: o.readOnly ? 'offline' : 'idle' }),
-    auth: {
+    auth: ({
       isSignedIn: () => signedIn,
-      signIn: vi.fn(async () => { signedIn = true; authLs.forEach((cb) => cb(true)); }),
-      signOut: vi.fn(() => { signedIn = false; authLs.forEach((cb) => cb(false)); }),
-      onAuthChange(cb) { authLs.add(cb); return () => authLs.delete(cb); },
-    },
+      hasSession: () => session || signedIn,
+      signIn: vi.fn(async () => { signedIn = true; session = true; authLs.forEach((cb) => cb(true)); }),
+      signOut: vi.fn(() => { signedIn = false; session = false; authLs.forEach((cb) => cb(false)); }),
+      onAuthChange(cb: (s: boolean) => void) { authLs.add(cb); return () => authLs.delete(cb); },
+      expire() { signedIn = false; authLs.forEach((cb) => cb(false)); },
+    } as Services['auth']),
     calendar,
     today: () => TODAY,
   };

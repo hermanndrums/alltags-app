@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../src/ui/App';
 import { emptyData } from '../../src/domain/types';
@@ -46,4 +46,23 @@ test('Tab-Wechsel springt nach oben', async () => {
   scrollTo.mockClear();
   await userEvent.click(screen.getByRole('button', { name: /^Routinen/ }));
   expect(scrollTo).toHaveBeenCalledWith(0, 0);
+});
+
+test('bekannte Sitzung ohne Token: Daten sichtbar, Anmelde-Hinweis mit Knopf', async () => {
+  const { services } = makeServices({ signedIn: false, session: true });
+  renderWith(<App />, services);
+  expect(screen.getByRole('navigation')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Bei Google anmelden' }));
+  expect(services.auth.signIn).toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Bei Google anmelden' })).not.toBeInTheDocument();
+});
+
+test('abgelaufenes Token lässt offene Eingaben stehen', async () => {
+  const { services } = makeServices({ session: true });
+  renderWith(<App />, services);
+  await userEvent.click(screen.getByRole('button', { name: 'Schnell-Notiz' }));
+  await userEvent.type(screen.getByRole('textbox', { name: 'Schnell-Notiz' }), 'halb getippt');
+  act(() => { (services.auth as any).expire(); });
+  expect(screen.getByRole('textbox', { name: 'Schnell-Notiz' })).toHaveValue('halb getippt');
+  expect(screen.getByRole('button', { name: 'Bei Google anmelden' })).toBeInTheDocument();
 });

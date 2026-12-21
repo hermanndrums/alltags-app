@@ -22,8 +22,11 @@ const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', routinen: 
 export default function App() {
   const { auth } = useServices();
   const [signedIn, setSignedIn] = useState(auth.isSignedIn());
-  useEffect(() => auth.onAuthChange(setSignedIn), [auth]);
-  return signedIn ? <Main /> : <Login onSignIn={() => auth.signIn().catch(() => {})} />;
+  const [session, setSession] = useState(auth.hasSession());
+  useEffect(() => auth.onAuthChange((s) => { setSignedIn(s); setSession(auth.hasSession()); }), [auth]);
+  const signIn = () => { auth.signIn().catch(() => {}); };
+  // Mit bekannter Sitzung bleibt die App sichtbar (aus dem Zwischenspeicher), auch ohne gültiges Token.
+  return signedIn || session ? <Main signedIn={signedIn} onSignIn={signIn} /> : <Login onSignIn={signIn} />;
 }
 
 function Login({ onSignIn }: { onSignIn: () => void }) {
@@ -36,7 +39,7 @@ function Login({ onSignIn }: { onSignIn: () => void }) {
   );
 }
 
-function Main() {
+function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void }) {
   const { today } = useServices();
   const { data, readOnly, status } = useStore();
   const [tab, setTabState] = useState<Tab>('heute');
@@ -66,7 +69,12 @@ function Main() {
           <button className="iconbtn" aria-label="Einstellungen" onClick={() => setTab('einstellungen')}><Icon name="gear" /></button>
         </header>
         {readOnly && <div className="banner" role="status">Keine Verbindung – nur Ansicht</div>}
-        {status === 'auth' && <div className="banner" role="status">Bitte neu anmelden – deine Änderungen sind gespeichert und werden danach übertragen.</div>}
+        {!readOnly && (!signedIn || status === 'auth') && (
+          <div className="banner" role="status">
+            <span>Nicht mit Google verbunden – deine Änderungen bleiben auf dem Gerät und werden nach dem Anmelden übertragen.</span>
+            <button className="btn small" onClick={onSignIn}>Bei Google anmelden</button>
+          </div>
+        )}
         {status === 'error' && <div className="banner" role="status">Speichern bei Google klappt gerade nicht – wird erneut versucht.</div>}
         <main className="content">
           {tab === 'heute' && <TodayView />}

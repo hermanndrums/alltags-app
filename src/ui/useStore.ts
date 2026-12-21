@@ -6,6 +6,8 @@ import type { AppData } from '../domain/types';
 
 export interface AuthService {
   isSignedIn(): boolean;
+  /** Einmal angemeldet und nicht abgemeldet – auch wenn gerade kein gültiges Token da ist. */
+  hasSession(): boolean;
   signIn(): Promise<void>;
   signOut(): void;
   onAuthChange(cb: (s: boolean) => void): () => void;
