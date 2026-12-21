@@ -37,3 +37,13 @@ test('Eingang zeigt die Zahl offener Notizen', () => {
   renderWith(<App />, services);
   expect(screen.getByRole('button', { name: /^Eingang/ })).toHaveTextContent('Eingang3');
 });
+
+test('Tab-Wechsel springt nach oben', async () => {
+  const scrollTo = vi.fn();
+  window.scrollTo = scrollTo as any;
+  const { services } = makeServices();
+  renderWith(<App />, services);
+  scrollTo.mockClear();
+  await userEvent.click(screen.getByRole('button', { name: /^Routinen/ }));
+  expect(scrollTo).toHaveBeenCalledWith(0, 0);
+});

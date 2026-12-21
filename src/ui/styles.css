@@ -142,3 +142,14 @@ a { color: var(--event); }
 .someday.drop { background: var(--event-soft); }
 .field.grow { flex: 1; }
 .dot { width: 10px; height: 10px; border-radius: 5px; display: inline-block; }
+@media (min-width: 900px) {
+  .day .wtask { align-items: flex-start; gap: 4px; }
+  .day .wtask .check.small { width: 24px; height: 24px; margin: 0; }
+  .day .wtask .linklike { font-size: 13px; line-height: 1.35; }
+}
+@media (min-width: 900px) and (hover: hover) {
+  .day .wtask .iconbtn.tiny { display: none; }
+  .day .wtask:hover .iconbtn.tiny, .day .wtask .iconbtn.tiny[aria-expanded="true"] { display: inline-flex; position: absolute; right: 2px; background: var(--card); width: 28px; height: 28px; }
+  .day .wtask { position: relative; }
+}
+.day .wtask .linklike, .day .pill { word-break: normal; overflow-wrap: break-word; hyphens: auto; min-width: 0; }

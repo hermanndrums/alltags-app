@@ -9,7 +9,7 @@ import { createStore } from './sync/store';
 import './ui/styles.css';
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
-auth.initAuth(clientId ?? '');
+if (clientId) auth.initAuth(clientId);
 
 const store = createStore({ file: createDriveDataFile(), storage: localStorage, now: Date.now });
 const services: Services = { store, auth, calendar: createCalendar(), today: () => new Date() };

@@ -39,7 +39,8 @@ function Login({ onSignIn }: { onSignIn: () => void }) {
 function Main() {
   const { today } = useServices();
   const { data, readOnly, status } = useStore();
-  const [tab, setTab] = useState<Tab>('heute');
+  const [tab, setTabState] = useState<Tab>('heute');
+  const setTab = (t: Tab) => { setTabState(t); window.scrollTo(0, 0); };
   const [capture, setCapture] = useState(false);
   const inboxCount = openInboxCount(data);
   const dateLabel = today().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
