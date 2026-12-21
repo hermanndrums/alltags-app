@@ -1,0 +1,13 @@
+:root {
+  --bg: #F6F5F2; --ink: #1C1B1A; --muted: #5E5B55; --faint: #6B6862; --line: #E4E1DB; --card: #FFFFFF; --chip: #EAE8E3;
+  --event: #2F5BD3; --event-soft: #EDF1FC; --event-ink: #1E3F9E;
+  --lesson: #7A4E0C; --lesson-soft: #FBF1DE;
+  --ok: #2E7D4F; --ok-soft: #E3F1E8;
+  --warn: #9A4A0B; --warn-soft: #FFF4EA;
+  font-family: Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--event); outline-offset: 2px; }
