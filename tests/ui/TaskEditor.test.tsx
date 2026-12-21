@@ -102,3 +102,38 @@ test('ohne Uhrzeit kein Kalender-Knopf, mit Uhrzeit schon', async () => {
   expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Probe', time: '18:30' }));
   expect(Object.values(services.store.get().tasks)[0].calendarEventId).toBe('ev-neu');
 });
+
+test('erneuter Versuch nach Kalender-Fehler legt keine zweite Aufgabe an', async () => {
+  const { services, calendar } = setup(undefined, { initial: { date: '2026-12-21' } });
+  calendar.createTaskEvent.mockRejectedValueOnce(new Error('weg'));
+  await userEvent.type(screen.getByLabelText('Titel'), 'Probe');
+  await userEvent.type(screen.getByLabelText('Uhrzeit'), '10:00');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
+  const tasks = Object.values(services.store.get().tasks);
+  expect(tasks).toHaveLength(1);
+  expect(tasks[0].calendarEventId).toBe('ev-neu');
+});
+
+test('Titel ändern bei nicht erreichbarem Kalender: Änderung bleibt gespeichert', async () => {
+  const { services, calendar } = setup(linked);
+  calendar.moveTaskEvent.mockRejectedValueOnce(new Error('weg'));
+  const input = screen.getByLabelText('Titel');
+  await userEvent.clear(input);
+  await userEvent.type(input, 'Steuererklärung');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(services.store.get().tasks.a.title).toBe('Steuererklärung');
+  expect(await screen.findByRole('alert')).toHaveTextContent('gespeichert');
+});
+
+test('Uhrzeit entfernt: Rückfrage spricht vom Löschen des Termins', async () => {
+  const { services, calendar } = setup(linked);
+  await userEvent.clear(screen.getByLabelText('Uhrzeit'));
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(screen.getByText('Termin im Kalender auch löschen?')).toBeInTheDocument();
+  expect(screen.queryByText('Termin im Kalender auch verschieben?')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Ja' }));
+  expect(calendar.deleteTaskEvent).toHaveBeenCalledWith('ev1');
+  expect(services.store.get().tasks.a.calendarEventId).toBeUndefined();
+});

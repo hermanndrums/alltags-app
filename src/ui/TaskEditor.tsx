@@ -9,9 +9,12 @@ type Phase = 'edit' | 'askMove' | 'askDelete' | 'gone' | 'busy';
 export default function TaskEditor({ taskId, initial, onClose, onSaved }: { taskId?: ID; initial?: Partial<Task>; onClose(): void; onSaved?: (t: Task) => void }) {
   const { calendar, today } = useServices();
   const { data, update } = useStore();
-  const existing = taskId ? data.tasks[taskId] : undefined;
+  // Feste ID auch für neue Aufgaben: ein zweiter Versuch nach einem Fehler legt keine Kopie an.
+  const [ownId] = useState(() => taskId ?? newId());
+  const stored = data.tasks[ownId];
+  const existing = stored && !stored.deleted ? stored : undefined;
   const start: Task = existing ?? {
-    id: newId(), updatedAt: 0, title: '', date: toISODate(today()), durationMin: DEFAULT_DURATION_MIN, done: false, ...initial,
+    id: ownId, updatedAt: 0, title: '', date: toISODate(today()), durationMin: DEFAULT_DURATION_MIN, done: false, ...initial,
   };
   const [title, setTitle] = useState(start.title);
   const [someday, setSomeday] = useState(start.date === null);
@@ -35,22 +38,27 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
 
   const fail = () => { setError('Google Kalender hat gerade nicht geantwortet. Bitte später noch einmal versuchen.'); setPhase('edit'); };
 
+  /** Speichert die Aufgabe immer zuerst auf dem Gerät; erst danach wird der Kalendertermin angepasst. */
   async function syncCalendar(t: Task) {
+    const eventId = existing!.calendarEventId!;
+    update(putTask(t));
     setPhase('busy');
     try {
       if (!t.time) {
-        await calendar.deleteTaskEvent(existing!.calendarEventId!);
-        update(putTask({ ...t, calendarEventId: undefined }));
+        await calendar.deleteTaskEvent(eventId);
+        update(patchTask(t.id, { calendarEventId: undefined }));
         return onClose();
       }
-      const r = await calendar.moveTaskEvent(existing!.calendarEventId!, t);
+      const r = await calendar.moveTaskEvent(eventId, t);
       if (r === 'gone') {
-        update(putTask({ ...t, calendarEventId: undefined }));
+        update(patchTask(t.id, { calendarEventId: undefined }));
         return setPhase('gone');
       }
-      update(putTask(t));
       onClose();
-    } catch { fail(); }
+    } catch {
+      setError('Die Aufgabe ist gespeichert, aber der Kalendertermin ließ sich gerade nicht anpassen. Später noch einmal auf „Speichern“ tippen.');
+      setPhase('edit');
+    }
   }
 
   async function save(withCalendar = false) {
@@ -113,7 +121,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
 
             {phase === 'askMove' && (
               <div className="confirm">
-                <span>Termin im Kalender auch verschieben?</span>
+                <span>{draft().time ? 'Termin im Kalender auch verschieben?' : 'Termin im Kalender auch löschen?'}</span>
                 <div className="actions">
                   <button className="btn primary" onClick={() => syncCalendar(draft())}>Ja</button>
                   <button className="btn" onClick={() => { update(putTask(draft())); onClose(); }}>Nein</button>
