@@ -131,3 +131,23 @@ test('subscribe meldet Änderungen', async () => {
   s.update(addInbox('x', 1));
   expect(cb).toHaveBeenCalled();
 });
+
+test('Laden während eines laufenden Speicherns zeigt keinen veralteten Stand', async () => {
+  const file = fakeFile(emptyData(0));
+  const s = mk(file);
+  await s.load();
+  s.update(addInbox('a', 1));
+  // Das Laden liest den Stand von vor dem Speichern, bekommt ihn aber erst danach.
+  const old = { data: structuredClone(file.remote!), version: '1' };
+  let open!: () => void;
+  const gate = new Promise<void>((r) => { open = r; });
+  file.read.mockImplementationOnce(async () => { await gate; return old; });
+  const l = s.load();
+  const f = s.flush();
+  await vi.advanceTimersByTimeAsync(10);
+  open();
+  await Promise.all([l, f]);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(s.get().inbox.a).toBeDefined();
+  expect(file.remote!.inbox.a).toBeDefined();
+});

@@ -49,7 +49,12 @@ export function createStore(deps: {
   const tidy = (d: AppData) => purgeTombstones(cleanupDone(d, deps.now()), deps.now(), TOMBSTONE_MS);
   const fail = (e: unknown) => setStatus(e instanceof AuthRequiredError ? 'auth' : 'error');
 
-  async function load() {
+  // Laden und Speichern laufen nie gleichzeitig: sonst könnte ein veralteter Lesestand
+  // eine gerade gespeicherte Änderung auf dem Bildschirm überschreiben.
+  let queue: Promise<void> = Promise.resolve();
+  const serial = (fn: () => Promise<void>) => () => (queue = queue.then(fn, fn));
+
+  async function doLoad() {
     if (!isOnline()) {
       readOnly = true;
       setStatus('offline');
@@ -77,8 +82,7 @@ export function createStore(deps: {
     }
   }
 
-  async function flush() {
-    if (timer) { clearTimeout(timer); timer = null; }
+  async function doFlush() {
     if (!dirty || !fileId || readOnly) return;
     const startedAt = changeNo;
     setStatus('saving');
@@ -95,6 +99,13 @@ export function createStore(deps: {
     } catch (e) {
       fail(e);
     }
+  }
+
+  const load = serial(doLoad);
+  const serialFlush = serial(doFlush);
+  function flush() {
+    if (timer) { clearTimeout(timer); timer = null; }
+    return serialFlush();
   }
 
   function schedule() {
