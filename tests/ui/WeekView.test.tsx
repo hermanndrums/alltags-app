@@ -72,3 +72,52 @@ test('vor und zurück zwischen Wochen', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Vorige Woche' }));
   expect(screen.getByText('14. Dez. – 20. Dez.')).toBeInTheDocument();
 });
+
+describe('verknüpfte Aufgabe in der Woche verschieben', () => {
+  const linkedData = () => {
+    const d = emptyData(0);
+    d.tasks.s = task('Steuer', { id: 's', time: '11:00', calendarEventId: 'ev1' });
+    return d;
+  };
+
+  test('Ja verschiebt auch den Kalendertermin', async () => {
+    const { services, calendar } = setup(linkedData());
+    await userEvent.click(screen.getByRole('button', { name: 'Verschieben: Steuer' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Mi/ }));
+    expect(screen.getByText('Termin im Kalender auch verschieben?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ja' }));
+    expect(calendar.moveTaskEvent).toHaveBeenCalledWith('ev1', expect.objectContaining({ date: '2026-12-23', time: '11:00' }));
+    expect(services.store.get().tasks.s.date).toBe('2026-12-23');
+  });
+
+  test('Nein verschiebt nur die Aufgabe', async () => {
+    const { services, calendar } = setup(linkedData());
+    await userEvent.click(screen.getByRole('button', { name: 'Verschieben: Steuer' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Mi/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Nein' }));
+    expect(calendar.moveTaskEvent).not.toHaveBeenCalled();
+    expect(services.store.get().tasks.s.date).toBe('2026-12-23');
+  });
+
+  test('nach „Irgendwann“: Rückfrage zum Löschen, Ja löscht den Termin', async () => {
+    const { services, calendar } = setup(linkedData());
+    await userEvent.click(screen.getByRole('button', { name: 'Verschieben: Steuer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Irgendwann' }));
+    expect(screen.getByText('Termin im Kalender auch löschen?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Ja' }));
+    expect(calendar.deleteTaskEvent).toHaveBeenCalledWith('ev1');
+    const t = services.store.get().tasks.s;
+    expect(t.date).toBeNull();
+    expect(t.calendarEventId).toBeUndefined();
+  });
+
+  test('Kalender nicht erreichbar: Aufgabe ist trotzdem verschoben, Hinweis erscheint', async () => {
+    const { services, calendar } = setup(linkedData());
+    calendar.moveTaskEvent.mockRejectedValueOnce(new Error('weg'));
+    await userEvent.click(screen.getByRole('button', { name: 'Verschieben: Steuer' }));
+    await userEvent.click(screen.getByRole('button', { name: /^Mi/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ja' }));
+    expect(services.store.get().tasks.s.date).toBe('2026-12-23');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+});

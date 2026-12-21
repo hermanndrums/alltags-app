@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useEvents, useServices, useStore } from './useStore';
+import type { ID } from '../domain/types';
 import { addDays, hhmm, mondayOf, parseISODate, toISODate, weekDates } from '../domain/dates';
 import { tasksForDay, somedayTasks } from '../domain/tasks';
 import { parseLesson, type CalEvent } from '../domain/schedule';
@@ -26,7 +27,7 @@ function lessonSummary(evs: CalEvent[]): string | null {
 }
 
 export default function WeekView() {
-  const { today } = useServices();
+  const { today, calendar } = useServices();
   const { data, update, readOnly } = useStore();
   const todayIso = toISODate(today());
   const [offset, setOffset] = useState(0);
@@ -39,7 +40,34 @@ export default function WeekView() {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
 
-  const move = (taskId: string, date: string | null) => { update(patchTask(taskId, { date })); setMenuFor(null); };
+  const [ask, setAsk] = useState<{ id: ID; date: string | null } | null>(null);
+  const [notice, setNotice] = useState('');
+
+  // Mit dem Kalender verknüpfte Aufgaben: erst fragen, ob der Termin mitwandert.
+  const move = (taskId: string, date: string | null) => {
+    setMenuFor(null);
+    const t = data.tasks[taskId];
+    if (!t || t.date === date) return;
+    if (t.calendarEventId) return setAsk({ id: taskId, date });
+    update(patchTask(taskId, { date }));
+  };
+
+  async function answer(alsoCalendar: boolean) {
+    if (!ask) return;
+    const t = data.tasks[ask.id];
+    setAsk(null);
+    update(patchTask(ask.id, { date: ask.date }));
+    if (!alsoCalendar || !t?.calendarEventId) return;
+    try {
+      const r = ask.date === null
+        ? await calendar.deleteTaskEvent(t.calendarEventId)
+        : await calendar.moveTaskEvent(t.calendarEventId, { ...t, date: ask.date });
+      if (ask.date === null || r === 'gone') update(patchTask(ask.id, { calendarEventId: undefined }));
+      if (r === 'gone' && ask.date !== null) setNotice('Termin war im Kalender schon gelöscht – die Aufgabe ist nicht mehr verknüpft.');
+    } catch {
+      setNotice('Aufgabe ist verschoben, aber der Kalendertermin ließ sich gerade nicht anpassen. Später im Bearbeiten-Fenster noch einmal speichern.');
+    }
+  }
   const dropProps = (target: string | null) => ({
     onDragOver: (e: React.DragEvent) => { if (!readOnly) { e.preventDefault(); setDropOn(target ?? 'someday'); } },
     onDragLeave: () => setDropOn(null),
@@ -101,6 +129,25 @@ export default function WeekView() {
         </section>
       </div>
       {editId && <TaskEditor taskId={editId} onClose={() => setEditId(null)} />}
+      {ask && (
+        <div className="backdrop" onClick={(e) => e.target === e.currentTarget && setAsk(null)}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Termin im Kalender">
+            <div className="confirm">
+              <span>{ask.date === null ? 'Termin im Kalender auch löschen?' : 'Termin im Kalender auch verschieben?'}</span>
+              <div className="actions">
+                <button className="btn primary" onClick={() => answer(true)}>Ja</button>
+                <button className="btn" onClick={() => answer(false)}>Nein</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {notice && (
+        <div className="toast" role="alert">
+          <span>{notice}</span>
+          <button className="btn small" onClick={() => setNotice('')}>OK</button>
+        </div>
+      )}
     </>
   );
 }
