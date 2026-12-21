@@ -141,3 +141,4 @@ a { color: var(--event); }
 .iconbtn.tiny { width: 36px; height: 36px; background: none; flex: none; }
 .someday.drop { background: var(--event-soft); }
 .field.grow { flex: 1; }
+.dot { width: 10px; height: 10px; border-radius: 5px; display: inline-block; }
