@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useServices, useStore } from './useStore';
 import { DEFAULT_DURATION_MIN, newId, type ID, type Task } from '../domain/types';
 import { toISODate } from '../domain/dates';
@@ -24,6 +24,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
   const [note, setNote] = useState(start.note ?? '');
   const [phase, setPhase] = useState<Phase>('edit');
   const [error, setError] = useState('');
+  const timeRef = useRef<HTMLInputElement>(null);
 
   const draft = (): Task => ({
     ...start,
@@ -63,7 +64,17 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
 
   async function save(withCalendar = false) {
     const t = draft();
+    setError('');
     if (!t.title) return setError('Bitte einen Titel eingeben.');
+    if (!someday) {
+      if (!date) return setError('Bitte einen vollständigen Tag eingeben oder „Irgendwann“ anhaken.');
+      // „14:--“ liefert der Browser als leeren Wert; ohne diese Prüfung ginge die Uhrzeit still verloren.
+      const incomplete = !!timeRef.current?.validity.badInput;
+      if (incomplete || (withCalendar && !t.time)) {
+        setError(incomplete ? 'Die Uhrzeit ist unvollständig. Bitte auch die Minuten eingeben, z. B. 14:00.' : 'Für den Kalender bitte eine Uhrzeit eingeben, z. B. 14:00.');
+        return timeRef.current?.focus();
+      }
+    }
     if (linked) {
       if (timeChanged(t)) return setPhase('askMove');
       return syncCalendar(t);
@@ -112,12 +123,12 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
             {!someday && (
               <div className="fields">
                 <label className="field">Tag<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
-                <label className="field">Uhrzeit<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+                <label className="field">Uhrzeit<input ref={timeRef} type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
                 <label className="field">Dauer (min)<input type="number" min={5} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
               </div>
             )}
             <label className="field">Notiz<textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
-            {error && <p className="hint" role="alert">{error}</p>}
+            {error && <p className="form-error" role="alert">{error}</p>}
 
             {phase === 'askMove' && (
               <div className="confirm">
@@ -140,7 +151,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
             {(phase === 'edit' || phase === 'busy') && (
               <div className="actions">
                 <button className="btn primary" disabled={phase === 'busy'} onClick={() => save()}>Speichern</button>
-                {!linked && !someday && time && (
+                {!linked && !someday && (
                   <button className="btn event" disabled={phase === 'busy'} onClick={() => save(true)}>Speichern + in Kalender</button>
                 )}
                 {existing && (

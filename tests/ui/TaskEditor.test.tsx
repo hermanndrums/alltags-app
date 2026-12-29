@@ -93,14 +93,37 @@ test('verknüpfte Aufgabe löschen fragt nach dem Kalendertermin', async () => {
   expect(services.store.get().tasks.a.deleted).toBe(true);
 });
 
-test('ohne Uhrzeit kein Kalender-Knopf, mit Uhrzeit schon', async () => {
-  const { calendar, services } = setup(undefined, { initial: { date: '2026-12-21' } });
-  expect(screen.queryByRole('button', { name: /Kalender/ })).not.toBeInTheDocument();
-  await userEvent.type(screen.getByLabelText('Titel'), 'Probe');
-  await userEvent.type(screen.getByLabelText('Uhrzeit'), '18:30');
+test('„Speichern + in Kalender“ ist immer da und fragt nach einer fehlenden Uhrzeit', async () => {
+  const { services, calendar, onClose } = setup(undefined, { initial: { date: '2026-12-21' } });
+  await userEvent.type(screen.getByLabelText('Titel'), 'Zahnarzt');
   await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
-  expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Probe', time: '18:30' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Uhrzeit');
+  expect(Object.values(services.store.get().tasks)).toHaveLength(0);
+  expect(onClose).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText('Uhrzeit'), '11:00');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
+  expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Zahnarzt', time: '11:00' }));
   expect(Object.values(services.store.get().tasks)[0].calendarEventId).toBe('ev-neu');
+});
+
+test('halb eingetippte Uhrzeit (14:--) wird nicht stillschweigend verworfen', async () => {
+  const { services, onClose } = setup(undefined, { initial: { date: '2026-12-21' } });
+  await userEvent.type(screen.getByLabelText('Titel'), 'Zahnarzt');
+  // So meldet der Browser eine Uhrzeit ohne Minuten: Wert leer, badInput gesetzt.
+  Object.defineProperty(screen.getByLabelText('Uhrzeit'), 'validity', { value: { badInput: true }, configurable: true });
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Minuten');
+  expect(Object.values(services.store.get().tasks)).toHaveLength(0);
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test('ohne gültigen Tag wird nicht gespeichert', async () => {
+  const { services } = setup(undefined, { initial: { date: '2026-12-21' } });
+  await userEvent.type(screen.getByLabelText('Titel'), 'Zahnarzt');
+  await userEvent.clear(screen.getByLabelText('Tag'));
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Tag');
+  expect(Object.values(services.store.get().tasks)).toHaveLength(0);
 });
 
 test('erneuter Versuch nach Kalender-Fehler legt keine zweite Aufgabe an', async () => {
