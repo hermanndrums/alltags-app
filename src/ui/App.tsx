@@ -66,7 +66,7 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
             <span className="date">{dateLabel}</span>
             <h1>{TITLES[tab]}</h1>
           </div>
-          <button className="iconbtn" aria-label="Einstellungen" onClick={() => setTab('einstellungen')}><Icon name="gear" /></button>
+          <button className="iconbtn settings" aria-label="Einstellungen" onClick={() => setTab('einstellungen')}><Icon name="gear" /><span className="lbl">Einstellungen</span></button>
         </header>
         {readOnly && <div className="banner" role="status">Keine Verbindung – nur Ansicht</div>}
         {!readOnly && (!signedIn || status === 'auth') && (

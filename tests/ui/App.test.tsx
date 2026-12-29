@@ -66,3 +66,9 @@ test('abgelaufenes Token lässt offene Eingaben stehen', async () => {
   expect(screen.getByRole('textbox', { name: 'Schnell-Notiz' })).toHaveValue('halb getippt');
   expect(screen.getByRole('button', { name: 'Bei Google anmelden' })).toBeInTheDocument();
 });
+
+test('der Einstellungen-Knopf ist beschriftet und öffnet die Einstellungen', async () => {
+  renderWith(<App />, makeServices().services);
+  await userEvent.click(screen.getByText('Einstellungen'));
+  expect(screen.getByRole('radio', { name: 'Dunkel' })).toBeInTheDocument();
+});
