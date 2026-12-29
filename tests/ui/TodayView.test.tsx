@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TodayView from '../../src/ui/TodayView';
 import { emptyData, type AppData, type Task } from '../../src/domain/types';
-import { atTime } from '../../src/domain/dates';
+import { addDays, atTime } from '../../src/domain/dates';
 import type { CalEvent } from '../../src/domain/schedule';
 import { makeServices, renderWith } from './helpers';
 
@@ -47,7 +47,7 @@ test('Routine abhaken setzt den Haken für heute', async () => {
   const { services } = setup(d);
   await userEvent.click(screen.getByRole('button', { name: /Morgenroutine/ }));
   expect(services.store.get().routineChecks['r_2026-12-21'].done).toBe(true);
-  expect(screen.getByText('1/1 geschafft')).toBeInTheDocument();
+  expect(screen.getByText('1 von 1 geschafft')).toBeInTheDocument();
 });
 
 test('„Auf heute“ holt eine überfällige Aufgabe auf heute', async () => {
@@ -88,4 +88,64 @@ test('ohne Verbindung keine Bearbeitungsknöpfe', () => {
   const s = makeServices({ data: d, readOnly: true });
   renderWith(<TodayView />, s.services);
   expect(screen.getByRole('button', { name: 'Erledigt: Mama anrufen' })).toBeDisabled();
+});
+
+test('Wochentage zeigen, was geplant ist, und wechseln den Tag', async () => {
+  const d = emptyData(0);
+  d.tasks.a = task('Heute dran', { id: 'a' });
+  d.tasks.b = task('Noten kopieren', { id: 'b', date: '2026-12-23' });
+  d.tasks.c = task('Schon fertig', { id: 'c', date: '2026-12-23', done: true });
+  d.tasks.k = task('Probe', { id: 'k', date: '2026-12-23', time: '18:00', calendarEventId: 'e2' });
+  const mi = (id: string, h: string, title: string): CalEvent => ({ ...ev(id, h, '19:00', title), start: atTime('2026-12-23', h), end: atTime('2026-12-23', '19:00') });
+  setup(d, [mi('e1', '09:00', 'Zahnarzt'), mi('e2', '18:00', 'Probe')]);
+  // Zahnarzt, Noten kopieren, Probe: der verknüpfte Termin zählt nicht doppelt
+  await userEvent.click(await screen.findByRole('button', { name: 'Mittwoch, 23. Dezember, 3 geplant' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Mittwoch, 23. Dezember' })).toBeInTheDocument();
+  expect(screen.getByText('Noten kopieren')).toBeInTheDocument();
+  expect(screen.getByText('Zahnarzt')).toBeInTheDocument();
+  expect(screen.queryByText('Heute dran')).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Zurück zu heute' }));
+  expect(screen.getByText('Heute dran')).toBeInTheDocument();
+  expect(screen.queryByText('Zahnarzt')).not.toBeInTheDocument();
+});
+
+test('Termin über mehrere Tage erscheint an jedem Tag', async () => {
+  setup(emptyData(0), [{ ...ev('u', '00:00', '00:00', 'Urlaub'), allDay: true, start: atTime(addDays(D, -1), '00:00'), end: atTime(addDays(D, 2), '00:00') }]);
+  expect(await screen.findByText('Urlaub')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Dienstag, 22. Dezember, 1 geplant' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Mittwoch, 23. Dezember, frei' })).toBeInTheDocument();
+});
+
+test('nächste Woche blättern', async () => {
+  setup();
+  await userEvent.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Montag, 28. Dezember' })).toBeInTheDocument();
+});
+
+test('Routinen lassen sich nicht im Voraus abhaken', async () => {
+  const d = emptyData(0);
+  d.routines.r = { id: 'r', updatedAt: 1, title: 'Üben', weekdays: [0, 1], order: 0 };
+  setup(d);
+  await userEvent.click(screen.getByRole('button', { name: /^Dienstag, 22/ }));
+  expect(screen.getByRole('button', { name: 'Üben' })).toBeDisabled();
+});
+
+test('Notiz wird mit einem Klick zur Aufgabe für morgen', async () => {
+  const d = emptyData(0);
+  d.inbox.n = { id: 'n', updatedAt: 1, text: 'Saiten bestellen', createdAt: 1, boardNote: false };
+  const { services } = setup(d);
+  await userEvent.click(screen.getByRole('button', { name: 'Morgen erledigen: Saiten bestellen' }));
+  expect(Object.values(services.store.get().tasks)).toEqual([expect.objectContaining({ title: 'Saiten bestellen', date: '2026-12-22' })]);
+  expect(services.store.get().inbox.n.deleted).toBe(true);
+});
+
+test('„Termin hinzufügen“ speichert nur zusammen mit dem Kalender', async () => {
+  const { calendar } = setup();
+  await userEvent.click(screen.getByRole('button', { name: 'Termin hinzufügen' }));
+  expect(screen.getByRole('dialog', { name: 'Neuer Termin' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Titel'), 'Zahnarzt');
+  await userEvent.type(screen.getByLabelText('Uhrzeit'), '09:00');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
+  expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Zahnarzt', date: D }));
 });

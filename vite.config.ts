@@ -16,15 +16,15 @@ export default defineConfig({
         lang: 'de',
         display: 'standalone',
         start_url: '.',
-        theme_color: '#F6F5F2',
-        background_color: '#F6F5F2',
+        theme_color: '#FAFAFE',
+        background_color: '#FAFAFE',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
       // Nur die App-Dateien cachen; Daten kommen aus dem Store-Zwischenspeicher.
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg}'], navigateFallback: 'index.html' },
+      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], navigateFallback: 'index.html' },
     }),
   ],
   test: {

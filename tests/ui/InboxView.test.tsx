@@ -15,8 +15,9 @@ test('Schnell-Notiz landet im Eingang und schließt', async () => {
   const s = makeServices();
   const onClose = vi.fn();
   renderWith(<CaptureSheet onClose={onClose} />, s.services);
-  await userEvent.type(screen.getByLabelText('Schnell-Notiz'), 'Saiten nachbestellen');
-  await userEvent.click(screen.getByRole('button', { name: 'In den Eingang' }));
+  await userEvent.type(screen.getByLabelText('Was möchtest du festhalten?'), 'Saiten nachbestellen');
+  await userEvent.click(screen.getByRole('button', { name: 'Nur Notiz' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Eintragen' }));
   const items = Object.values(s.services.store.get().inbox);
   expect(items).toHaveLength(1);
   expect(items[0]).toMatchObject({ text: 'Saiten nachbestellen', boardNote: false, createdAt: 1000 });
@@ -26,8 +27,8 @@ test('Schnell-Notiz landet im Eingang und schließt', async () => {
 test('leere Schnell-Notiz wird nicht gespeichert', async () => {
   const s = makeServices();
   renderWith(<CaptureSheet onClose={vi.fn()} />, s.services);
-  await userEvent.type(screen.getByLabelText('Schnell-Notiz'), '   ');
-  await userEvent.click(screen.getByRole('button', { name: 'In den Eingang' }));
+  await userEvent.type(screen.getByLabelText('Was möchtest du festhalten?'), '   ');
+  await userEvent.click(screen.getByRole('button', { name: 'Eintragen' }));
   expect(Object.values(s.services.store.get().inbox)).toHaveLength(0);
 });
 

@@ -6,16 +6,14 @@ import RoutinesView from './RoutinesView';
 import InboxView from './InboxView';
 import SettingsView from './SettingsView';
 import CaptureSheet from './CaptureSheet';
-import { openInboxCount } from './inbox';
 import { Icon } from './Icon';
 
 export type Tab = 'heute' | 'woche' | 'routinen' | 'eingang' | 'einstellungen';
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'heute', label: 'Heute' },
-  { id: 'woche', label: 'Woche' },
-  { id: 'routinen', label: 'Routinen' },
-  { id: 'eingang', label: 'Eingang' },
+const NAV: { id: Tab; label: string; icon: string }[] = [
+  { id: 'heute', label: 'Übersicht', icon: 'home' },
+  { id: 'woche', label: 'Woche', icon: 'cal' },
+  { id: 'einstellungen', label: 'Einstellungen', icon: 'gear' },
 ];
 const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', routinen: 'Routinen', eingang: 'Eingang', einstellungen: 'Einstellungen' };
 
@@ -40,34 +38,24 @@ function Login({ onSignIn }: { onSignIn: () => void }) {
 }
 
 function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void }) {
-  const { today } = useServices();
-  const { data, readOnly, status } = useStore();
+  const { readOnly, status } = useStore();
   const [tab, setTabState] = useState<Tab>('heute');
   const setTab = (t: Tab) => { setTabState(t); window.scrollTo(0, 0); };
   const [capture, setCapture] = useState(false);
-  const inboxCount = openInboxCount(data);
-  const dateLabel = today().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <div className="app">
-      <nav className="tabs" aria-label="Bereiche">
+      <header className="top">
         <span className="brand">Mein Alltag</span>
-        {TABS.map((t) => (
-          <button key={t.id} className={`tab${tab === t.id ? ' active' : ''}`} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
-            {t.label}
-            {t.id === 'eingang' && inboxCount > 0 && <span className="badge">{inboxCount}</span>}
-          </button>
-        ))}
-        <button className="btn primary side-capture" onClick={() => setCapture(true)} disabled={readOnly}>+ Schnell-Notiz</button>
-      </nav>
+        <nav aria-label="Bereiche">
+          {NAV.map((n) => (
+            <button key={n.id} className={`tab${tab === n.id ? ' active' : ''}`} aria-current={tab === n.id ? 'page' : undefined} onClick={() => setTab(n.id)}>
+              <Icon name={n.icon} />{n.label}
+            </button>
+          ))}
+        </nav>
+      </header>
       <div className="page">
-        <header className="top">
-          <div>
-            <span className="date">{dateLabel}</span>
-            <h1>{TITLES[tab]}</h1>
-          </div>
-          <button className="iconbtn settings" aria-label="Einstellungen" onClick={() => setTab('einstellungen')}><Icon name="gear" /><span className="lbl">Einstellungen</span></button>
-        </header>
         {readOnly && <div className="banner" role="status">Keine Verbindung – nur Ansicht</div>}
         {!readOnly && (!signedIn || status === 'auth') && (
           <div className="banner" role="status">
@@ -77,7 +65,8 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
         )}
         {status === 'error' && <div className="banner" role="status">Speichern bei Google klappt gerade nicht – wird erneut versucht.</div>}
         <main className="content">
-          {tab === 'heute' && <TodayView />}
+          {tab !== 'heute' && <h1>{TITLES[tab]}</h1>}
+          {tab === 'heute' && <TodayView onOpen={setTab} />}
           {tab === 'woche' && <WeekView />}
           {tab === 'routinen' && <RoutinesView />}
           {tab === 'eingang' && <InboxView />}
@@ -85,7 +74,9 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
         </main>
       </div>
       {!readOnly && (
-        <button className="fab" aria-label="Schnell-Notiz" onClick={() => setCapture(true)}><Icon name="plus" /></button>
+        <div className={`capture-bar${tab === 'heute' ? ' phone-only' : ''}`}>
+          <button className="capture-btn" onClick={() => setCapture(true)}><Icon name="plus" size={24} />Schnell notieren</button>
+        </div>
       )}
       {capture && <CaptureSheet onClose={() => setCapture(false)} />}
     </div>

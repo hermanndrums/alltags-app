@@ -17,6 +17,8 @@ export interface Task extends Entry {
   done: boolean;
   doneAt?: number;
   calendarEventId?: string;
+  /** Terminfarbe in Google Kalender ('1'–'11'); fehlt = Farbe des Kalenders. */
+  colorId?: string;
 }
 
 export interface Routine extends Entry {

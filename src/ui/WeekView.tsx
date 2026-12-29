@@ -3,20 +3,16 @@ import { useEvents, useServices, useStore } from './useStore';
 import type { ID } from '../domain/types';
 import { addDays, hhmm, mondayOf, parseISODate, toISODate, weekDates } from '../domain/dates';
 import { tasksForDay, somedayTasks } from '../domain/tasks';
-import { parseLesson, type CalEvent } from '../domain/schedule';
+import { eventsOn, parseLesson, type CalEvent } from '../domain/schedule';
 import type { Task } from '../domain/types';
+import { colorHex } from '../domain/colors';
 import { patchTask, toggleTask } from './actions';
+import { Dialog } from './Dialog';
 import TaskEditor from './TaskEditor';
 import { Icon } from './Icon';
 
 const SHORT = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 const fmt = (iso: string) => parseISODate(iso).toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
-
-function eventsOn(events: CalEvent[], iso: string): CalEvent[] {
-  const start = parseISODate(iso).getTime();
-  const end = parseISODate(addDays(iso, 1)).getTime();
-  return events.filter((e) => (e.allDay ? e.start.getTime() < end && e.end.getTime() > start : toISODate(e.start) === iso));
-}
 
 function lessonSummary(evs: CalEvent[]): string | null {
   const held = evs.filter((e) => { const l = parseLesson(e.title); return l && !l.cancelledBy; });
@@ -116,7 +112,7 @@ export default function WeekView() {
                 </div>
                 <div className="day-body">
                   {lessons && <span className="pill lesson">{lessons}</span>}
-                  {others.map((e) => <span key={e.id + d} className="pill">{e.allDay ? e.title : `${hhmm(e.start)} ${e.title}`}</span>)}
+                  {others.map((e) => <span key={e.id + d} className="pill" style={e.colorId ? { boxShadow: `inset 5px 0 0 ${colorHex(e.colorId)}`, paddingLeft: 12 } : undefined}>{e.allDay ? e.title : `${hhmm(e.start)} ${e.title}`}</span>)}
                   {tasks.map(taskItem)}
                   {!lessons && !others.length && !tasks.length && <span className="hint">Nichts geplant</span>}
                 </div>
@@ -132,8 +128,7 @@ export default function WeekView() {
       </div>
       {editor && <TaskEditor taskId={editor.taskId} initial={editor.initial} onClose={() => setEditor(null)} />}
       {ask && (
-        <div className="backdrop" onClick={(e) => e.target === e.currentTarget && setAsk(null)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-label="Termin im Kalender">
+        <Dialog onClose={() => setAsk(null)} aria-label="Termin im Kalender">
             <div className="confirm">
               <span>{ask.date === null ? 'Termin im Kalender auch löschen?' : 'Termin im Kalender auch verschieben?'}</span>
               <div className="actions">
@@ -141,8 +136,7 @@ export default function WeekView() {
                 <button className="btn" onClick={() => answer(false)}>Nein</button>
               </div>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
       {notice && (
         <div className="toast" role="alert">

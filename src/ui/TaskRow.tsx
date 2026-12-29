@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Task } from '../domain/types';
 import { useServices, useStore } from './useStore';
 import { patchTask, toggleTask } from './actions';
+import { colorHex } from '../domain/colors';
 import { Icon } from './Icon';
 
 /** Eine Aufgabe mit Haken, Uhrzeit und Kalender-Knopf. Tippen auf den Titel öffnet den Editor. */
@@ -32,7 +33,7 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen?: (t: Task) => vo
         {task.time && (
           <span className="meta">
             {task.time} Uhr
-            {task.calendarEventId ? <span className="cal">✓ im Kalender</span> : (
+            {task.calendarEventId ? <span className="cal">{task.colorId && <span className="dot" style={{ background: colorHex(task.colorId) }} />}✓ im Kalender</span> : (
               !task.done && <button className="btn small event" disabled={busy || readOnly} onClick={addToCalendar}>In Kalender eintragen</button>
             )}
           </span>

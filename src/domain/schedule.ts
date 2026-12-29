@@ -1,3 +1,5 @@
+import { addDays, parseISODate, toISODate } from './dates';
+
 export interface CalEvent {
   id: string;
   calendarId: string;
@@ -6,6 +8,7 @@ export interface CalEvent {
   end: Date;
   allDay: boolean;
   htmlLink?: string;
+  colorId?: string;
   /** Gesetzt, wenn die App den Termin aus einer Aufgabe angelegt hat. */
   taskId?: string;
 }
@@ -57,4 +60,11 @@ export function freeGaps(events: CalEvent[], minMinutes = 15): Gap[] {
     end = end === null ? e : Math.max(end, e);
   }
   return gaps;
+}
+
+/** Termine eines Tages; ganztägige zählen an jedem Tag, den sie berühren. */
+export function eventsOn(events: CalEvent[], iso: string): CalEvent[] {
+  const start = parseISODate(iso).getTime();
+  const end = parseISODate(addDays(iso, 1)).getTime();
+  return events.filter((e) => (e.allDay ? e.start.getTime() < end && e.end.getTime() > start : toISODate(e.start) === iso));
 }

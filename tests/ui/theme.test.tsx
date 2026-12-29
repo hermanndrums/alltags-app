@@ -12,7 +12,7 @@ beforeEach(() => {
   localStorage.clear();
   systemDark = false;
   listeners = [];
-  document.head.innerHTML = '<meta name="theme-color" content="#F6F5F2">';
+  document.head.innerHTML = '<meta name="theme-color" content="#FAFAFE">';
   vi.stubGlobal('matchMedia', () => ({ get matches() { return systemDark; }, addEventListener: (_: string, cb: () => void) => listeners.push(cb) }));
 });
 afterEach(() => { vi.unstubAllGlobals(); delete document.documentElement.dataset.theme; });
@@ -23,7 +23,7 @@ test('Automatisch folgt dem Gerät, auch wenn es später umschaltet', () => {
   systemDark = true;
   listeners.forEach((cb) => cb());
   expect(shown()).toBe('dark');
-  expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#161514');
+  expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#14131F');
 });
 
 test('eigene Wahl hat Vorrang vor dem Gerät und bleibt gespeichert', () => {

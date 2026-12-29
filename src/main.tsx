@@ -8,6 +8,7 @@ import { createCalendar } from './google/calendar';
 import { createDriveDataFile } from './google/drive';
 import { createStore } from './sync/store';
 import { initTheme } from './ui/theme';
+import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import './ui/styles.css';
 
 initTheme();

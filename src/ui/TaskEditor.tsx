@@ -2,11 +2,13 @@ import { useRef, useState } from 'react';
 import { useServices, useStore } from './useStore';
 import { DEFAULT_DURATION_MIN, newId, type ID, type Task } from '../domain/types';
 import { toISODate } from '../domain/dates';
+import { ColorPicker } from './ColorPicker';
+import { Dialog } from './Dialog';
 import { patchTask, putTask } from './actions';
 
 type Phase = 'edit' | 'askMove' | 'askDelete' | 'gone' | 'busy';
 
-export default function TaskEditor({ taskId, initial, onClose, onSaved }: { taskId?: ID; initial?: Partial<Task>; onClose(): void; onSaved?: (t: Task) => void }) {
+export default function TaskEditor({ taskId, initial, asEvent, onClose, onSaved }: { taskId?: ID; /** Neuer Termin: nur zusammen mit dem Kalender speichern. */ asEvent?: boolean; initial?: Partial<Task>; onClose(): void; onSaved?: (t: Task) => void }) {
   const { calendar, today } = useServices();
   const { data, update } = useStore();
   // Feste ID auch für neue Aufgaben: ein zweiter Versuch nach einem Fehler legt keine Kopie an.
@@ -22,6 +24,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
   const [time, setTime] = useState(start.time ?? '');
   const [duration, setDuration] = useState(String(start.durationMin));
   const [note, setNote] = useState(start.note ?? '');
+  const [colorId, setColorId] = useState(start.colorId);
   const [phase, setPhase] = useState<Phase>('edit');
   const [error, setError] = useState('');
   const timeRef = useRef<HTMLInputElement>(null);
@@ -33,6 +36,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
     time: !someday && time ? time : undefined,
     durationMin: Math.max(5, Number(duration) || DEFAULT_DURATION_MIN),
     note: note.trim() || undefined,
+    colorId,
   });
   const linked = !!existing?.calendarEventId;
   const timeChanged = (t: Task) => t.date !== existing?.date || t.time !== existing?.time || t.durationMin !== existing?.durationMin;
@@ -42,6 +46,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
   /** Speichert die Aufgabe immer zuerst auf dem Gerät; erst danach wird der Kalendertermin angepasst. */
   async function syncCalendar(t: Task) {
     const eventId = existing!.calendarEventId!;
+    const before = existing!.colorId;
     update(putTask(t));
     setPhase('busy');
     try {
@@ -50,13 +55,15 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
         update(patchTask(t.id, { calendarEventId: undefined }));
         return onClose();
       }
-      const r = await calendar.moveTaskEvent(eventId, t);
+      const r = await (colorId !== before ? calendar.moveTaskEvent(eventId, t, { color: true }) : calendar.moveTaskEvent(eventId, t));
       if (r === 'gone') {
         update(patchTask(t.id, { calendarEventId: undefined }));
         return setPhase('gone');
       }
       onClose();
     } catch {
+      // Google hat die neue Farbe nicht: alte merken, damit der nächste Versuch sie wieder mitschickt.
+      update(patchTask(t.id, { colorId: before }));
       setError('Die Aufgabe ist gespeichert, aber der Kalendertermin ließ sich gerade nicht anpassen. Später noch einmal auf „Speichern“ tippen.');
       setPhase('edit');
     }
@@ -101,10 +108,9 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
   }
 
   return (
-    <div className="backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="te-title">
+    <Dialog onClose={onClose} aria-labelledby="te-title">
         <div className="sheet-head">
-          <h2 id="te-title">{existing ? 'Aufgabe bearbeiten' : 'Neue Aufgabe'}</h2>
+          <h2 id="te-title">{existing ? 'Aufgabe bearbeiten' : asEvent ? 'Neuer Termin' : 'Neue Aufgabe'}</h2>
           <button className="iconbtn" aria-label="Schließen" onClick={onClose}>×</button>
         </div>
 
@@ -119,7 +125,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
             <label className="field">Titel
               <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus={!existing} />
             </label>
-            <label className="row plain"><input type="checkbox" checked={someday} onChange={(e) => setSomeday(e.target.checked)} /> Irgendwann</label>
+            {!asEvent && <label className="row plain"><input type="checkbox" checked={someday} onChange={(e) => setSomeday(e.target.checked)} /> Irgendwann</label>}
             {!someday && (
               <div className="fields">
                 <label className="field">Tag<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
@@ -127,6 +133,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
                 <label className="field">Dauer (min)<input type="number" min={5} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
               </div>
             )}
+            {!someday && <ColorPicker value={colorId} onChange={setColorId} />}
             <label className="field">Notiz<textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
             {error && <p className="form-error" role="alert">{error}</p>}
 
@@ -135,7 +142,7 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
                 <span>{draft().time ? 'Termin im Kalender auch verschieben?' : 'Termin im Kalender auch löschen?'}</span>
                 <div className="actions">
                   <button className="btn primary" onClick={() => syncCalendar(draft())}>Ja</button>
-                  <button className="btn" onClick={() => { update(putTask(draft())); onClose(); }}>Nein</button>
+                  <button className="btn" onClick={() => { update(putTask({ ...draft(), colorId: existing?.colorId })); onClose(); }}>Nein</button>
                 </div>
               </div>
             )}
@@ -150,9 +157,9 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
             )}
             {(phase === 'edit' || phase === 'busy') && (
               <div className="actions">
-                <button className="btn primary" disabled={phase === 'busy'} onClick={() => save()}>Speichern</button>
+                {!asEvent && <button className="btn primary" disabled={phase === 'busy'} onClick={() => save()}>Speichern</button>}
                 {!linked && !someday && (
-                  <button className="btn event" disabled={phase === 'busy'} onClick={() => save(true)}>Speichern + in Kalender</button>
+                  <button className={`btn ${asEvent ? 'primary' : 'event'}`} disabled={phase === 'busy'} onClick={() => save(true)}>Speichern + in Kalender</button>
                 )}
                 {existing && (
                   <button className="btn danger" disabled={phase === 'busy'} onClick={() => (linked ? setPhase('askDelete') : remove(false))}>Löschen</button>
@@ -161,7 +168,6 @@ export default function TaskEditor({ taskId, initial, onClose, onSaved }: { task
             )}
           </>
         )}
-      </div>
-    </div>
+    </Dialog>
   );
 }

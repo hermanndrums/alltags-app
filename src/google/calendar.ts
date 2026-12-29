@@ -14,6 +14,7 @@ interface GEvent {
   summary?: string;
   status?: string;
   htmlLink?: string;
+  colorId?: string;
   start: { date?: string; dateTime?: string };
   end: { date?: string; dateTime?: string };
   extendedProperties?: { private?: Record<string, string> };
@@ -81,6 +82,7 @@ export function createCalendar(fetchFn: FetchFn = googleFetch) {
               start: allDay ? parseISODate(e.start.date!) : new Date(e.start.dateTime!),
               end: allDay ? parseISODate(e.end.date!) : new Date(e.end.dateTime!),
               htmlLink: e.htmlLink,
+              colorId: e.colorId,
               taskId: e.extendedProperties?.private?.alltagsTaskId,
             });
           }
@@ -93,13 +95,18 @@ export function createCalendar(fetchFn: FetchFn = googleFetch) {
     async createTaskEvent(task: Task): Promise<string> {
       const r = await call<{ id: string }>(`${API}/calendars/primary/events`, json('POST', {
         ...eventBody(task),
+        ...(task.colorId && { colorId: task.colorId }),
         extendedProperties: { private: { alltagsTaskId: task.id } },
       }));
       return r.id;
     },
 
-    moveTaskEvent(eventId: string, task: Task) {
-      return mutate(`${API}/calendars/primary/events/${encodeURIComponent(eventId)}`, json('PATCH', eventBody(task)));
+    /** Die Farbe geht nur auf Wunsch mit, sonst würde eine in Google gewählte Farbe überschrieben. */
+    moveTaskEvent(eventId: string, task: Task, change: { color?: boolean } = {}) {
+      return mutate(`${API}/calendars/primary/events/${encodeURIComponent(eventId)}`, json('PATCH', {
+        ...eventBody(task),
+        ...(change.color && { colorId: task.colorId ?? null }),
+      }));
     },
 
     deleteTaskEvent(eventId: string) {

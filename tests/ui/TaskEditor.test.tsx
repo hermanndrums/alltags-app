@@ -160,3 +160,43 @@ test('Uhrzeit entfernt: Rückfrage spricht vom Löschen des Termins', async () =
   expect(calendar.deleteTaskEvent).toHaveBeenCalledWith('ev1');
   expect(services.store.get().tasks.a.calendarEventId).toBeUndefined();
 });
+
+test('Farbe wählen: neuer Termin bekommt sie, die Aufgabe merkt sie sich', async () => {
+  const { services, calendar } = setup(undefined, { initial: { date: '2026-12-21', time: '09:00', title: 'Zahnarzt' } });
+  expect(screen.getByRole('radio', { name: 'Kalenderfarbe' })).toBeChecked();
+  await userEvent.click(screen.getByRole('radio', { name: 'Tomate' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
+  expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ colorId: '11' }));
+  expect(Object.values(services.store.get().tasks)[0].colorId).toBe('11');
+});
+
+test('Farbe eines eingetragenen Termins ändern braucht keine Rückfrage', async () => {
+  const { calendar, onClose } = setup(linked);
+  await userEvent.click(screen.getByRole('radio', { name: 'Basilikum' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(calendar.moveTaskEvent).toHaveBeenCalledWith('ev1', expect.objectContaining({ colorId: '10' }), { color: true });
+  expect(onClose).toHaveBeenCalled();
+});
+
+test('Termin nicht mitverschieben: auch die neue Farbe bleibt weg', async () => {
+  const { services, calendar } = setup(linked);
+  await userEvent.click(screen.getByRole('radio', { name: 'Basilikum' }));
+  await userEvent.clear(screen.getByLabelText('Uhrzeit'));
+  await userEvent.type(screen.getByLabelText('Uhrzeit'), '12:00');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Nein' }));
+  expect(calendar.moveTaskEvent).not.toHaveBeenCalled();
+  expect(services.store.get().tasks.a).toMatchObject({ time: '12:00' });
+  expect(services.store.get().tasks.a.colorId).toBeUndefined();
+});
+
+test('Farbwechsel klappt nicht: der zweite Versuch überträgt die Farbe trotzdem', async () => {
+  const { services, calendar } = setup(linked);
+  calendar.moveTaskEvent.mockRejectedValueOnce(new Error('weg'));
+  await userEvent.click(screen.getByRole('radio', { name: 'Basilikum' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(calendar.moveTaskEvent).toHaveBeenLastCalledWith('ev1', expect.objectContaining({ colorId: '10' }), { color: true });
+  expect(services.store.get().tasks.a.colorId).toBe('10');
+});

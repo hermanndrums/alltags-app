@@ -85,3 +85,28 @@ test('listCalendars übernimmt Sichtbarkeit aus Google', async () => {
 test('Serverfehler wird zur Ausnahme', async () => {
   await expect(createCalendar(vi.fn().mockResolvedValue(json({}, 500))).listCalendars()).rejects.toThrow('Kalender 500');
 });
+
+test('Farbe: wird beim Anlegen mitgegeben, ohne Auswahl gilt die Kalenderfarbe', async () => {
+  const f = vi.fn().mockImplementation(async () => json({ id: 'ev1' }));
+  await createCalendar(f).createTaskEvent({ ...task, colorId: '11' });
+  await createCalendar(f).createTaskEvent(task);
+  expect(JSON.parse(f.mock.calls[0][1].body).colorId).toBe('11');
+  expect(JSON.parse(f.mock.calls[1][1].body)).not.toHaveProperty('colorId');
+});
+
+test('Farbe: Verschieben lässt sie in Ruhe, nur eine geänderte Farbe wird übertragen', async () => {
+  const f = vi.fn().mockImplementation(async () => json({ id: 'ev1' }));
+  const c = createCalendar(f);
+  await c.moveTaskEvent('ev1', { ...task, colorId: '11' });
+  await c.moveTaskEvent('ev1', { ...task, colorId: '2' }, { color: true });
+  await c.moveTaskEvent('ev1', task, { color: true });
+  const bodies = f.mock.calls.map((x) => JSON.parse(x[1].body));
+  expect(bodies[0]).not.toHaveProperty('colorId');
+  expect(bodies[1].colorId).toBe('2');
+  expect(bodies[2].colorId).toBeNull(); // zurück auf die Kalenderfarbe
+});
+
+test('listEvents liest die Terminfarbe', async () => {
+  const f = vi.fn().mockResolvedValue(json({ items: [{ id: 'a', summary: 'x', colorId: '10', start: { date: '2026-12-24' }, end: { date: '2026-12-25' } }] }));
+  expect((await createCalendar(f).listEvents(['primary'], new Date(2026, 11, 21), new Date(2026, 11, 28)))[0].colorId).toBe('10');
+});

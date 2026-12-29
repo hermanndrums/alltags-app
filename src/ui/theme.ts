@@ -3,7 +3,7 @@ export type ThemeChoice = 'auto' | 'light' | 'dark';
 // Gilt pro Gerät und liegt deshalb nicht in den abgeglichenen Daten.
 // Schlüssel und Farben stehen auch im Startskript in index.html.
 const KEY = 'alltag.theme';
-const BAR_COLOR = { light: '#F6F5F2', dark: '#161514' };
+const BAR_COLOR = { light: '#FAFAFE', dark: '#14131F' };
 
 const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)');
 
