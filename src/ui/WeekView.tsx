@@ -36,7 +36,7 @@ export default function WeekView() {
   const from = useMemo(() => parseISODate(days[0]), [days[0]]);
   const to = useMemo(() => parseISODate(addDays(days[6], 1)), [days[6]]);
   const { events } = useEvents(from, to);
-  const [editId, setEditId] = useState<string | null>(null);
+  const [editor, setEditor] = useState<{ taskId?: ID; initial?: Partial<Task> } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
 
@@ -80,7 +80,7 @@ export default function WeekView() {
         <button className="check small" aria-label={`Erledigt: ${t.title}`} aria-pressed={t.done} disabled={readOnly} onClick={() => update(toggleTask(t.id))}>
           <span className={`box sm${t.done ? ' done' : ''}`}>{t.done && <Icon name="check" size={12} />}</span>
         </button>
-        <button className={`linklike t${t.done ? ' done-text' : ''}`} disabled={readOnly} onClick={() => setEditId(t.id)}>{t.time ? `${t.time} ` : ''}{t.title}</button>
+        <button className={`linklike t${t.done ? ' done-text' : ''}`} disabled={readOnly} onClick={() => setEditor({ taskId: t.id })}>{t.time ? `${t.time} ` : ''}{t.title}</button>
         <button className="iconbtn tiny" aria-label={`Verschieben: ${t.title}`} aria-expanded={menuFor === t.id} disabled={readOnly} onClick={() => setMenuFor(menuFor === t.id ? null : t.id)}><Icon name="more" size={16} /></button>
       </div>
       {menuFor === t.id && (
@@ -111,7 +111,9 @@ export default function WeekView() {
             const name = parseISODate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
             return (
               <section key={d} aria-label={name} className={`day${d === todayIso ? ' today' : ''}${dropOn === d ? ' drop' : ''}`} {...dropProps(d)}>
-                <div className="day-head"><span className="wd">{SHORT[i]}</span><span className="dn">{parseISODate(d).getDate()}</span></div>
+                <div className="day-head"><span className="wd">{SHORT[i]}</span><span className="dn">{parseISODate(d).getDate()}</span>
+                  <button className="iconbtn tiny add" aria-label={`Aufgabe am ${name} anlegen`} disabled={readOnly} onClick={() => setEditor({ initial: { date: d } })}><Icon name="plus" size={16} /></button>
+                </div>
                 <div className="day-body">
                   {lessons && <span className="pill lesson">{lessons}</span>}
                   {others.map((e) => <span key={e.id + d} className="pill">{e.allDay ? e.title : `${hhmm(e.start)} ${e.title}`}</span>)}
@@ -123,12 +125,12 @@ export default function WeekView() {
           })}
         </div>
         <section aria-label="Irgendwann" className={`card someday${dropOn === 'someday' ? ' drop' : ''}`} {...dropProps(null)}>
-          <h2>Irgendwann</h2>
+          <h2>Irgendwann <button className="iconbtn tiny add" aria-label="Aufgabe ohne festen Tag anlegen" disabled={readOnly} onClick={() => setEditor({ initial: { date: null } })}><Icon name="plus" size={16} /></button></h2>
           <p className="hint">Aufgaben ohne festen Tag. Auf einen Tag ziehen oder über ⋯ verschieben.</p>
           {somedayTasks(data).map(taskItem)}
         </section>
       </div>
-      {editId && <TaskEditor taskId={editId} onClose={() => setEditId(null)} />}
+      {editor && <TaskEditor taskId={editor.taskId} initial={editor.initial} onClose={() => setEditor(null)} />}
       {ask && (
         <div className="backdrop" onClick={(e) => e.target === e.currentTarget && setAsk(null)}>
           <div className="sheet" role="dialog" aria-modal="true" aria-label="Termin im Kalender">

@@ -121,3 +121,27 @@ describe('verknüpfte Aufgabe in der Woche verschieben', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
 });
+
+test('„+“ an einem Tag legt dort eine neue Aufgabe an', async () => {
+  const { services } = setup();
+  await userEvent.click(within(day(/Mittwoch/)).getByRole('button', { name: 'Aufgabe am Mittwoch, 23. Dezember anlegen' }));
+  expect(screen.getByRole('dialog', { name: 'Neue Aufgabe' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Titel'), 'Noten kopieren');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(Object.values(services.store.get().tasks)).toMatchObject([{ title: 'Noten kopieren', date: '2026-12-23' }]);
+  expect(within(day(/Mittwoch/)).getByText('Noten kopieren')).toBeInTheDocument();
+});
+
+test('„+“ bei Irgendwann legt eine Aufgabe ohne Tag an', async () => {
+  const { services } = setup();
+  await userEvent.click(within(day(/Irgendwann/)).getByRole('button', { name: 'Aufgabe ohne festen Tag anlegen' }));
+  await userEvent.type(screen.getByLabelText('Titel'), 'Keller aufräumen');
+  await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+  expect(Object.values(services.store.get().tasks)).toMatchObject([{ title: 'Keller aufräumen', date: null }]);
+});
+
+test('ohne Verbindung ist das Anlegen in der Woche gesperrt', () => {
+  renderWith(<WeekView />, makeServices({ readOnly: true }).services);
+  expect(within(day(/Mittwoch/)).getByRole('button', { name: /anlegen/ })).toBeDisabled();
+  expect(within(day(/Irgendwann/)).getByRole('button', { name: /anlegen/ })).toBeDisabled();
+});
