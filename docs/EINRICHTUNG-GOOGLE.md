@@ -62,6 +62,7 @@ Erst Teil 5 Schritt 1–2 machen, damit du deine GitHub-Adresse kennst – oder 
 ## Beim ersten Anmelden
 
 - Google zeigt **„Diese App wurde nicht von Google überprüft“**. Das ist normal, weil es deine private App ist: **Erweitert** → **Weiter zu Mein Alltag (unsicher)** → alle drei Häkchen setzen → **Weiter**.
+- Google gibt der App den Zugang immer nur für etwa eine Stunde. So lange bleibst du auch nach dem Neuladen angemeldet; danach genügt ein Klick auf **Bei Google anmelden**.
 - Solange die App im Status „Test“ ist, beendet Google die Anmeldung von Zeit zu Zeit. Dann einfach erneut auf **Mit Google anmelden** tippen – deine Daten bleiben erhalten.
 
 ## Zum Testen am PC (optional)

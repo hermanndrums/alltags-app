@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './ui/App';
 import { ServicesContext, type Services } from './ui/useStore';
 import * as auth from './google/auth';
@@ -10,6 +11,8 @@ import { initTheme } from './ui/theme';
 import './ui/styles.css';
 
 initTheme();
+// Neue Version gefunden: Seite lädt sich selbst neu, sonst bliebe bis zum nächsten Öffnen die alte sichtbar.
+registerSW({ immediate: true });
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 if (clientId) auth.initAuth(clientId);
@@ -17,12 +20,14 @@ if (clientId) auth.initAuth(clientId);
 const store = createStore({ file: createDriveDataFile(), storage: localStorage, now: Date.now });
 const services: Services = { store, auth, calendar: createCalendar(), today: () => new Date() };
 
-auth.onAuthChange((signedIn) => { if (signedIn) void store.load().then(() => store.flush()); });
+const sync = () => { if (auth.isSignedIn()) void store.load().then(() => store.flush()); };
+auth.onAuthChange(sync);
+sync(); // nach dem Neuladen noch angemeldet: gleich abgleichen
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && auth.isSignedIn()) void store.load();
   if (document.visibilityState === 'hidden') void store.flush();
 });
-window.addEventListener('online', () => { if (auth.isSignedIn()) void store.load().then(() => store.flush()); });
+window.addEventListener('online', sync);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

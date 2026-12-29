@@ -16,6 +16,8 @@ function fakeGis(tokens: (string | null)[]) {
   return { gis, prompts };
 }
 
+beforeEach(() => localStorage.clear());
+
 const res = (status: number) => new Response('{}', { status });
 
 test('SCOPES enthält genau die drei Berechtigungen', () => {
@@ -71,8 +73,6 @@ test('ohne Anmeldung wirft googleFetch AuthRequiredError', async () => {
 });
 
 describe('Sitzung bleibt über Neustart und abgelaufenes Token hinweg', () => {
-  beforeEach(() => localStorage.clear());
-
   test('gescheiterte Erneuerung beendet die Sitzung nicht', async () => {
     const { gis } = fakeGis(['t1', null]);
     const auth = createAuth({ loadGis: async () => gis, fetchFn: vi.fn().mockResolvedValue(res(401)), storage: localStorage });
@@ -82,14 +82,42 @@ describe('Sitzung bleibt über Neustart und abgelaufenes Token hinweg', () => {
     expect(auth.hasSession()).toBe(true);
   });
 
-  test('nach Neustart ist die Sitzung bekannt, ein Token aber noch nicht', async () => {
-    const { gis } = fakeGis(['t1']);
-    const a1 = createAuth({ loadGis: async () => gis, fetchFn: vi.fn(), storage: localStorage });
-    a1.initAuth('client');
-    await a1.signIn();
-    const a2 = createAuth({ loadGis: async () => gis, fetchFn: vi.fn(), storage: localStorage });
-    expect(a2.hasSession()).toBe(true);
-    expect(a2.isSignedIn()).toBe(false);
+  const restart = (fetchFn: any = vi.fn()) => createAuth({ loadGis: async () => fakeGis([]).gis, fetchFn, storage: localStorage });
+  async function signedIn() {
+    const auth = createAuth({ loadGis: async () => fakeGis(['t1']).gis, fetchFn: vi.fn(), storage: localStorage });
+    auth.initAuth('client');
+    await auth.signIn();
+    return auth;
+  }
+
+  test('nach dem Neuladen bleibt man angemeldet, solange das Token gilt', async () => {
+    await signedIn();
+    const fetchFn = vi.fn().mockResolvedValue(res(200));
+    const auth = restart(fetchFn);
+    expect(auth.isSignedIn()).toBe(true);
+    await auth.googleFetch('https://x.test/a');
+    expect(fetchFn.mock.calls[0][1].headers.get('Authorization')).toBe('Bearer t1');
+  });
+
+  test('ein abgelaufenes Token wird nicht wiederverwendet, die Sitzung bleibt bekannt', async () => {
+    await signedIn();
+    vi.useFakeTimers({ now: Date.now() + 3600_000, toFake: ['Date'] });
+    try {
+      const auth = restart();
+      expect(auth.isSignedIn()).toBe(false);
+      expect(auth.hasSession()).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
+  test('nach Abmelden ist kein Token mehr gespeichert', async () => {
+    (await signedIn()).signOut();
+    expect(restart().isSignedIn()).toBe(false);
+    expect(JSON.stringify({ ...localStorage })).not.toContain('t1');
+  });
+
+  test('unlesbarer gespeicherter Wert stört den Start nicht', () => {
+    localStorage.setItem('alltag.token', '{kaputt');
+    expect(restart().isSignedIn()).toBe(false);
   });
 
   test('Abmelden beendet die Sitzung', async () => {

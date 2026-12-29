@@ -23,6 +23,7 @@ export interface GisLike {
 
 const CONSENT_KEY = 'alltag.consented';
 const SESSION_KEY = 'alltag.session';
+const TOKEN_KEY = 'alltag.token';
 const TOKEN_TIMEOUT_MS = 60_000;
 
 export function loadGisScript(): Promise<GisLike> {
@@ -38,10 +39,21 @@ export function loadGisScript(): Promise<GisLike> {
   });
 }
 
+/** Gespeichertes Token, falls es noch gilt – so übersteht die Anmeldung ein Neuladen der Seite. */
+function readToken(storage: Storage | undefined): { token: string; expiresAt: number } | null {
+  try {
+    const v = JSON.parse(storage?.getItem(TOKEN_KEY) ?? 'null');
+    return typeof v?.token === 'string' && v.expiresAt > Date.now() ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typeof fetch; storage: Storage }) {
   let clientP: Promise<TokenClient> | null = null;
-  let token: string | null = null;
-  let expiresAt = 0;
+  const saved = readToken(deps.storage);
+  let token: string | null = saved?.token ?? null;
+  let expiresAt = saved?.expiresAt ?? 0;
   let pending: { resolve: (t: string) => void; reject: (e: Error) => void } | null = null;
   let inFlight: Promise<string> | null = null;
   const listeners = new Set<(s: boolean) => void>();
@@ -49,6 +61,8 @@ export function createAuth(deps: { loadGis: () => Promise<GisLike>; fetchFn: typ
   const setSignedIn = (t: string | null) => {
     const was = token !== null;
     token = t;
+    if (t) deps.storage.setItem(TOKEN_KEY, JSON.stringify({ token: t, expiresAt }));
+    else deps.storage.removeItem(TOKEN_KEY);
     if (was !== (t !== null)) listeners.forEach((cb) => cb(t !== null));
   };
 
