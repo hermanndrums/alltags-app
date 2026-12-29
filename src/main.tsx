@@ -6,7 +6,10 @@ import * as auth from './google/auth';
 import { createCalendar } from './google/calendar';
 import { createDriveDataFile } from './google/drive';
 import { createStore } from './sync/store';
+import { initTheme } from './ui/theme';
 import './ui/styles.css';
+
+initTheme();
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 if (clientId) auth.initAuth(clientId);

@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { useServices, useStore } from './useStore';
 import type { CalendarInfo } from '../google/calendar';
 import type { AppData, Settings } from '../domain/types';
+import { getThemeChoice, setThemeChoice, type ThemeChoice } from './theme';
+
+const THEMES: { id: ThemeChoice; label: string }[] = [
+  { id: 'auto', label: 'Automatisch' }, { id: 'light', label: 'Hell' }, { id: 'dark', label: 'Dunkel' },
+];
 
 const STATUS: Record<string, string> = {
   idle: 'Alles gespeichert', saving: 'Speichert …', offline: 'Keine Verbindung – nur Ansicht',
@@ -17,6 +22,7 @@ export default function SettingsView() {
   const { data, update, status, readOnly } = useStore();
   const [cals, setCals] = useState<CalendarInfo[] | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const [theme, setTheme] = useState(getThemeChoice);
 
   useEffect(() => {
     calendar.listCalendars().then(setCals).catch(() => setLoadError(true));
@@ -31,6 +37,17 @@ export default function SettingsView() {
 
   return (
     <>
+      <section className="card" aria-label="Darstellung">
+        <h2>Darstellung</h2>
+        {THEMES.map((t) => (
+          <label className="row plain" key={t.id}>
+            <input type="radio" name="theme" checked={theme === t.id} onChange={() => { setTheme(t.id); setThemeChoice(t.id); }} />
+            {t.label}
+          </label>
+        ))}
+        <p className="hint">Automatisch richtet sich nach deinem Gerät. Die Auswahl gilt nur auf diesem Gerät.</p>
+      </section>
+
       <section className="card" aria-label="Kalender">
         <h2>Angezeigte Kalender</h2>
         {loadError && <p className="hint">Kalenderliste konnte nicht geladen werden.</p>}
