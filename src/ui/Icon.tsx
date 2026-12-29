@@ -16,6 +16,13 @@ const PATHS: Record<string, JSX.Element> = {
   left: <path d="M15 5l-7 7 7 7" />,
   right: <path d="M9 5l7 7-7 7" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
+  sport: <path d="M7 7v10M4 9v6M17 7v10M20 9v6M7 12h10" />,
+  play: <path d="M8 5l11 7-11 7z" />,
+  list: <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
+  music: <><path d="M9 18V5l11-2v13" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="17.5" cy="16" r="2.5" /></>,
+  timer: <><circle cx="12" cy="13" r="8" /><path d="M12 9v4l3 2M9 2h6" /></>,
+  book: <path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14" />,
+  chart: <path d="M4 4v16h16M8 15l4-4 3 2 5-6" />,
   up: <path d="M6 15l6-6 6 6" />,
   down: <path d="M6 9l6 6 6-6" />,
 };

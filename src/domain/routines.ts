@@ -24,3 +24,13 @@ export function routineWeekStat(data: AppData, routineId: ID, today: string): { 
   const days = weekDates(mondayOf(parseISODate(today))).filter((d) => d <= today && r.weekdays.includes(weekdayIndex(d)));
   return { done: days.filter((d) => isRoutineDone(data, routineId, d)).length, due: days.length };
 }
+
+/** Hakt fällige Routinen mit passendem Namen ab, z. B. „Sport“ nach einem Training. */
+export function checkMatching(data: AppData, date: string, name: RegExp, now: number): AppData['routineChecks'] {
+  const out = { ...data.routineChecks };
+  for (const r of routinesDueOn(data, date).filter((x) => name.test(x.title.trim()))) {
+    const id = checkId(r.id, date);
+    out[id] = { id, routineId: r.id, date, done: true, updatedAt: now };
+  }
+  return out;
+}

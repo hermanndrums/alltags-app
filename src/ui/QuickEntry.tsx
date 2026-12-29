@@ -96,7 +96,7 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
 
   return (
     <div className="quick">
-      <form onSubmit={save}>
+      <form onSubmit={save} aria-busy={busy}>
         <label htmlFor={id} className="quick-label">Was möchtest du festhalten?</label>
         <div className="quick-line">
           <input id={id} ref={input} value={text} autoFocus={autoFocus} disabled={readOnly} autoComplete="off" enterKeyHint="done"

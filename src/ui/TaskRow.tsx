@@ -34,7 +34,7 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen?: (t: Task) => vo
           <span className="meta">
             {task.time} Uhr
             {task.calendarEventId ? <span className="cal">{task.colorId && <span className="dot" style={{ background: colorHex(task.colorId) }} />}✓ im Kalender</span> : (
-              !task.done && <button className="btn small event" disabled={busy || readOnly} onClick={addToCalendar}>In Kalender eintragen</button>
+              !task.done && <button className="btn small event" aria-busy={busy} disabled={busy || readOnly} onClick={addToCalendar}>In Kalender eintragen</button>
             )}
           </span>
         )}

@@ -3,19 +3,29 @@ import { useServices, useStore } from './useStore';
 import TodayView from './TodayView';
 import WeekView from './WeekView';
 import RoutinesView from './RoutinesView';
+import SportView from './SportView';
+import WorkoutView from './WorkoutView';
+import { loadDraft, newDraft, saveDraft, type Draft } from './workoutDraft';
+import type { Plan } from '../domain/types';
+import PracticeView, { loadPractice, savePractice, type PracticeDraft } from './PracticeView';
+import ListsView from './ListsView';
+import { DiaryView } from './Review';
 import InboxView from './InboxView';
 import SettingsView from './SettingsView';
 import CaptureSheet from './CaptureSheet';
 import { Icon } from './Icon';
 
-export type Tab = 'heute' | 'woche' | 'routinen' | 'eingang' | 'einstellungen';
+export type Tab = 'heute' | 'woche' | 'sport' | 'ueben' | 'listen' | 'tagebuch' | 'routinen' | 'eingang' | 'einstellungen';
 
 const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: 'heute', label: 'Übersicht', icon: 'home' },
   { id: 'woche', label: 'Woche', icon: 'cal' },
+  { id: 'sport', label: 'Sport', icon: 'sport' },
+  { id: 'ueben', label: 'Üben', icon: 'music' },
+  { id: 'listen', label: 'Listen', icon: 'list' },
   { id: 'einstellungen', label: 'Einstellungen', icon: 'gear' },
 ];
-const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', routinen: 'Routinen', eingang: 'Eingang', einstellungen: 'Einstellungen' };
+const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', sport: 'Sport', ueben: 'Üben', listen: 'Listen', tagebuch: 'Tagebuch', routinen: 'Routinen', eingang: 'Eingang', einstellungen: 'Einstellungen' };
 
 export default function App() {
   const { auth } = useServices();
@@ -42,6 +52,13 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
   const [tab, setTabState] = useState<Tab>('heute');
   const setTab = (t: Tab) => { setTabState(t); window.scrollTo(0, 0); };
   const [capture, setCapture] = useState(false);
+  const [workout, setWorkoutState] = useState<Draft | null>(loadDraft);
+  const [practice, setPracticeState] = useState<PracticeDraft | null>(loadPractice);
+  const setPractice = (d: PracticeDraft | null) => { savePractice(d); setPracticeState(d); };
+  const [training, setTraining] = useState(false);
+  const setWorkout = (d: Draft | null) => { saveDraft(d); setWorkoutState(d); if (!d) setTraining(false); };
+  // Ein angefangenes Training geht vor, damit keine Sätze verloren gehen.
+  const start = (p: Plan, date: string) => { if (!workout) setWorkout(newDraft(p, date)); setTraining(true); };
 
   return (
     <div className="app">
@@ -64,10 +81,26 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
           </div>
         )}
         {status === 'error' && <div className="banner" role="status">Speichern bei Google klappt gerade nicht – wird erneut versucht.</div>}
+        {workout && !training && (
+          <div className="banner sport" role="status">
+            <span>Angefangenes Training: {workout.title}</span>
+            <button className="btn sport" onClick={() => setTraining(true)}>Training fortsetzen</button>
+          </div>
+        )}
+        {practice && tab !== 'ueben' && (
+          <div className="banner practice" role="status">
+            <span>{practice.since === null ? 'Übe-Timer pausiert' : 'Übe-Timer läuft'}</span>
+            <button className="btn practice" onClick={() => setTab('ueben')}>Zum Übe-Timer</button>
+          </div>
+        )}
         <main className="content">
           {tab !== 'heute' && <h1>{TITLES[tab]}</h1>}
-          {tab === 'heute' && <TodayView onOpen={setTab} />}
+          {tab === 'heute' && <TodayView onOpen={setTab} onStart={start} />}
           {tab === 'woche' && <WeekView />}
+          {tab === 'sport' && <SportView onStart={start} />}
+          {tab === 'ueben' && <PracticeView draft={practice} setDraft={setPractice} />}
+          {tab === 'listen' && <ListsView />}
+          {tab === 'tagebuch' && <DiaryView />}
           {tab === 'routinen' && <RoutinesView />}
           {tab === 'eingang' && <InboxView />}
           {tab === 'einstellungen' && <SettingsView />}
@@ -78,6 +111,7 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
           <button className="capture-btn" onClick={() => setCapture(true)}><Icon name="plus" size={24} />Schnell notieren</button>
         </div>
       )}
+      {workout && training && <WorkoutView draft={workout} setDraft={setWorkout} onPause={() => setTraining(false)} />}
       {capture && <CaptureSheet onClose={() => setCapture(false)} />}
     </div>
   );

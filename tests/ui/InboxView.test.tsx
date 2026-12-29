@@ -40,7 +40,6 @@ test('Liste → Einkauf legt einen Listeneintrag an und leert die Notiz', async 
   const d = s.services.store.get();
   expect(Object.values(d.lists)[0]).toMatchObject({ listName: 'Einkauf', text: 'Saiten nachbestellen', done: false });
   expect(d.inbox.n.deleted).toBe(true);
-  expect(within(screen.getByRole('region', { name: 'Einkauf' })).getByText('Saiten nachbestellen')).toBeInTheDocument();
 });
 
 test('neue Liste anlegen', async () => {

@@ -9,6 +9,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // Anmeldung und Neuladen: src/ui/update.ts
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
         name: 'Mein Alltag',
@@ -24,7 +25,7 @@ export default defineConfig({
         ],
       },
       // Nur die App-Dateien cachen; Daten kommen aus dem Store-Zwischenspeicher.
-      workbox: { globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], navigateFallback: 'index.html' },
+      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,png,svg,woff2}'], navigateFallback: 'index.html' },
     }),
   ],
   test: {

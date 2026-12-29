@@ -113,7 +113,7 @@ Handy: Leiste unten mit **Heute · Woche · Sport · Routinen · Eingang**; dazu
 
 - **Übungs-Bibliothek**: Name, Muskelgruppe/Bereich, Erklärung (Ausführung, häufige Fehler), optional eigener YouTube-Link. Ohne eigenen Link zeigt die Übung automatisch einen Link zur YouTube-Suche „<Übungsname> richtige Ausführung“.
 - **Trainingspläne**: geordnete Liste von Übungen mit Sätzen × Wiederholungen oder Dauer und Pause.
-- **Planen**: Ein Training wird einem Tag zugeordnet (erscheint in Heute/Woche) und kann bei Bedarf in Google Kalender eingetragen werden. Alternativ ein **Wochenziel** („3× Training diese Woche“), das unabhängig von festen Tagen zählt.
+- **Planen**: Ein Training wird einem Tag zugeordnet (erscheint in Heute/Woche) und bleibt in der App (keine Einträge in Google Kalender, Entscheidung des Nutzers 2026-12-29). Alternativ ein **Wochenziel** („3× Training diese Woche“), das unabhängig von festen Tagen zählt.
 - **Trainings-Modus**: eine Übung pro Bildschirm, Erklärung + YouTube-Link aufklappbar, Sätze einzeln abhaken, nach jedem Satz Pausen-Timer.
 - **Verlauf**: pro Übung, was wann mit welchem Gewicht/Wiederholungen gemacht wurde; Vorschlag zur Steigerung („letztes Mal 3×10 – heute 3×12?“).
 - **Musiker-Ausgleich**: mitgelieferte Kurzpläne (5–10 min) für Schultern, Nacken, Rücken, Handgelenke – geeignet für Lücken zwischen Stunden. Inhalte als Startvorschlag, frei bearbeitbar.
@@ -124,7 +124,6 @@ Handy: Leiste unten mit **Heute · Woche · Sport · Routinen · Eingang**; dazu
 - **Tagesrückblick** (abends, ~2 min): Was war heute? Was ist offen? → Offenes auf morgen schieben oder streichen; freie Zeile „Was ist heute passiert?“ als Tagebuch-Eintrag.
 - **Wochenrückblick** (sonntags): geführter Ablauf durch erledigt / offen / Eingang leeren / nächste Woche planen.
 - **Listen**: beliebig viele (Einkauf, Ideen, Repertoire-Wünsche …), abhakbar.
-- **Belege**: Foto aufnehmen, Betrag + Kategorie, nach Monat sortiert; Fotos im Drive-App-Ordner.
 - **Eigenes Üben**: Übe-Routine mit Timer und Notiz „woran gearbeitet“; **Repertoire** mit Status lerne ich / kann ich / vorspielbereit.
 
 ## Umsetzung in Stufen
@@ -132,7 +131,7 @@ Handy: Leiste unten mit **Heute · Woche · Sport · Routinen · Eingang**; dazu
 Jede Stufe ist für sich nutzbar.
 1. **Grundgerüst**: Heute, Woche, Routinen, Google Kalender (lesen + eintragen), Unterrichtsstunden erkennen, freie Lücken, Schnell-Notiz + Eingang, Abgleich Handy/PC.
 2. **Sport**: Bibliothek, Pläne, Planen/Wochenziel, Trainings-Modus, Verlauf, Musiker-Ausgleich.
-3. **Rest**: Rückblicke, Listen, Belege, eigenes Üben, Repertoire.
+3. **Rest**: Rückblicke, Listen, eigenes Üben, Repertoire (Belege gestrichen, Entscheidung des Nutzers 2026-12-29).
 
 ## Regeln
 

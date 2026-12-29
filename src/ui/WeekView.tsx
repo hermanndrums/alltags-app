@@ -5,6 +5,9 @@ import { addDays, hhmm, mondayOf, parseISODate, toISODate, weekDates } from '../
 import { tasksForDay, somedayTasks } from '../domain/tasks';
 import { eventsOn, parseLesson, type CalEvent } from '../domain/schedule';
 import type { Task } from '../domain/types';
+import { dueOn, isDone } from '../domain/sport';
+import type { Plan } from '../domain/types';
+import ScheduleDialog from './ScheduleDialog';
 import { colorHex } from '../domain/colors';
 import { patchTask, toggleTask } from './actions';
 import { Dialog } from './Dialog';
@@ -33,6 +36,7 @@ export default function WeekView() {
   const to = useMemo(() => parseISODate(addDays(days[6], 1)), [days[6]]);
   const { events } = useEvents(from, to);
   const [editor, setEditor] = useState<{ taskId?: ID; initial?: Partial<Task> } | null>(null);
+  const [training, setTraining] = useState<{ plan: Plan; date: string } | null>(null);
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
 
@@ -104,6 +108,7 @@ export default function WeekView() {
             const lessons = lessonSummary(evs);
             const others = evs.filter((e) => !parseLesson(e.title));
             const tasks = tasksForDay(data, d);
+            const trainings = dueOn(data, d);
             const name = parseISODate(d).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
             return (
               <section key={d} aria-label={name} className={`day${d === todayIso ? ' today' : ''}${dropOn === d ? ' drop' : ''}`} {...dropProps(d)}>
@@ -113,8 +118,12 @@ export default function WeekView() {
                 <div className="day-body">
                   {lessons && <span className="pill lesson">{lessons}</span>}
                   {others.map((e) => <span key={e.id + d} className="pill" style={e.colorId ? { boxShadow: `inset 5px 0 0 ${colorHex(e.colorId)}`, paddingLeft: 12 } : undefined}>{e.allDay ? e.title : `${hhmm(e.start)} ${e.title}`}</span>)}
+                  {trainings.map((p) => {
+                    const done = isDone(data, p.id, d);
+                    return <button key={p.id} className="pill sport" disabled={readOnly || done} onClick={() => setTraining({ plan: p, date: d })}>Training: {p.title}{done ? ' ✓' : ''}</button>;
+                  })}
                   {tasks.map(taskItem)}
-                  {!lessons && !others.length && !tasks.length && <span className="hint">Nichts geplant</span>}
+                  {!lessons && !others.length && !tasks.length && !trainings.length && <span className="hint">Nichts geplant</span>}
                 </div>
               </section>
             );
@@ -127,6 +136,7 @@ export default function WeekView() {
         </section>
       </div>
       {editor && <TaskEditor taskId={editor.taskId} initial={editor.initial} onClose={() => setEditor(null)} />}
+      {training && <ScheduleDialog plan={training.plan} from={training.date} onClose={() => setTraining(null)} />}
       {ask && (
         <Dialog onClose={() => setAsk(null)} aria-label="Termin im Kalender">
             <div className="confirm">

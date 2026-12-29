@@ -2,7 +2,7 @@ import { AuthRequiredError } from '../google/auth';
 import type { DataFile } from '../google/drive';
 import { mergeData, purgeTombstones } from '../domain/merge';
 import { cleanupDone } from '../domain/tasks';
-import { emptyData, type AppData } from '../domain/types';
+import { completeData, emptyData, type AppData } from '../domain/types';
 
 export type SyncStatus = 'idle' | 'saving' | 'offline' | 'auth' | 'error';
 
@@ -30,7 +30,7 @@ export function createStore(deps: {
   const debounceMs = deps.debounceMs ?? 1000;
   const isOnline = deps.isOnline ?? (() => navigator.onLine);
   const cached = deps.storage.getItem(CACHE_KEY);
-  let data: AppData = cached ? JSON.parse(cached) : emptyData(deps.now());
+  let data: AppData = cached ? completeData(JSON.parse(cached)) : emptyData(deps.now());
   let dirty = deps.storage.getItem(DIRTY_KEY) === '1';
   let changeNo = 0;
   let fileId: string | null = null;
@@ -70,7 +70,8 @@ export function createStore(deps: {
         const remote = await deps.file.read(f.id);
         fileId = f.id;
         knownVersion = remote.version;
-        data = dirty ? mergeData(data, remote.data) : remote.data;
+        const known = completeData(remote.data);
+        data = dirty ? mergeData(data, known) : known;
       }
       data = tidy(data);
       readOnly = false;
@@ -89,7 +90,7 @@ export function createStore(deps: {
     try {
       if ((await deps.file.version(fileId)) !== knownVersion) {
         const remote = await deps.file.read(fileId);
-        data = mergeData(data, remote.data);
+        data = mergeData(data, completeData(remote.data));
         knownVersion = remote.version;
       }
       knownVersion = await deps.file.write(fileId, data);

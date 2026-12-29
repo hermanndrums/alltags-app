@@ -18,7 +18,7 @@ test('angemeldet: Tabs wechseln die Ansicht', async () => {
   const { services } = makeServices();
   renderWith(<App />, services);
   expect(screen.getByRole('heading', { level: 1, name: 'Heute, 21. Dezember' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: /^Woche/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Woche' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Woche' })).toBeInTheDocument();
 });
 
@@ -60,7 +60,7 @@ test('bekannte Sitzung ohne Token: Daten sichtbar, Anmelde-Hinweis mit Knopf', a
 test('abgelaufenes Token lässt offene Eingaben stehen', async () => {
   const { services } = makeServices({ session: true });
   renderWith(<App />, services);
-  await userEvent.click(screen.getByRole('button', { name: /^Woche/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Woche' }));
   await userEvent.click(screen.getByRole('button', { name: 'Schnell notieren' }));
   await userEvent.type(screen.getByRole('textbox', { name: 'Was möchtest du festhalten?' }), 'halb getippt');
   act(() => { (services.auth as any).expire(); });
@@ -76,7 +76,7 @@ test('der Einstellungen-Knopf ist beschriftet und öffnet die Einstellungen', as
 
 test('von der Übersicht in den Eingang und zurück', async () => {
   renderWith(<App />, makeServices().services);
-  await userEvent.click(screen.getByRole('button', { name: 'Alle Notizen und Listen' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Alle Notizen' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Eingang' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Übersicht' }));
   expect(screen.getByRole('heading', { level: 1, name: /^Heute/ })).toBeInTheDocument();

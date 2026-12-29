@@ -1,13 +1,17 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useEvents, useServices, useStore } from './useStore';
 import { addDays, hhmm, mondayOf, parseISODate, toISODate, weekDates } from '../domain/dates';
 import { tasksForDay, overdueTasks } from '../domain/tasks';
 import { routinesDueOn, isRoutineDone } from '../domain/routines';
 import { eventsOn, freeGaps, isCancelledLesson, parseLesson, type CalEvent, type Gap } from '../domain/schedule';
-import type { Task } from '../domain/types';
+import { dueOn, estimateMinutes, isDone, plans } from '../domain/sport';
+import type { Plan, Task } from '../domain/types';
 import { colorHex } from '../domain/colors';
 import { noteToTask, patchTask, toggleRoutine } from './actions';
 import { openInbox } from './inbox';
+import { TrainingToday } from './TrainingToday';
+import { Area } from './Area';
+import { ReviewArea } from './Review';
 import { TaskRow } from './TaskRow';
 import TaskEditor from './TaskEditor';
 import QuickEntry from './QuickEntry';
@@ -20,7 +24,7 @@ type Editor = { taskId?: string; initial?: Partial<Task>; asEvent?: boolean };
 const long = (iso: string) => parseISODate(iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** Übersicht: Tagesleiste, Schnelleingabe und alle Bereiche eines Tages auf einer Seite. */
-export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'routinen' | 'eingang') => void }) {
+export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { onOpen?: (page: 'routinen' | 'eingang' | 'tagebuch') => void; onStart?: (p: Plan, date: string) => void }) {
   const { today } = useServices();
   const { data, update, readOnly } = useStore();
   const todayIso = toISODate(today());
@@ -38,7 +42,8 @@ export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'rout
 
   const linked = new Set(Object.values(data.tasks).filter((t) => !t.deleted && t.calendarEventId).map((t) => t.calendarEventId));
   const planned = (iso: string) =>
-    eventsOn(weekEvents, iso).filter((e) => !linked.has(e.id) && !isCancelledLesson(e)).length + tasksForDay(data, iso).filter((t) => !t.done).length;
+    eventsOn(weekEvents, iso).filter((e) => !linked.has(e.id) && !isCancelledLesson(e)).length + tasksForDay(data, iso).filter((t) => !t.done).length
+    + dueOn(data, iso).filter((p) => !isDone(data, p.id, iso)).length;
 
   const events = eventsOn(weekEvents, date);
   const timed = events.filter((e) => !e.allDay);
@@ -51,6 +56,11 @@ export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'rout
   const doneCount = routines.filter((r) => isRoutineDone(data, r.id, date)).length;
   const todos = tasksForDay(data, date);
   const notes = openInbox(data);
+  // Abends steht der Rückblick oben, bis der Tag abgeschlossen ist.
+  const evening = today().getHours() >= 18 && !data.journal[todayIso]?.closed;
+  const review = isToday && <ReviewArea key="review" onDiary={() => onOpen('tagebuch')} />;
+  const short = isToday ? plans(data).find((p) => p.short) : undefined;
+  const shortMin = short ? estimateMinutes(data, short) : 0;
 
   return (
     <>
@@ -78,6 +88,8 @@ export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'rout
 
       <div className="quick-inline"><QuickEntry defaultDate={date} onDone={reload} /></div>
 
+      {evening && review}
+
       {overdue.length > 0 && (
         <section className="card warn" aria-labelledby="h-overdue">
           <h2 id="h-overdue">Überfällig</h2>
@@ -90,6 +102,8 @@ export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'rout
         </section>
       )}
 
+      <TrainingToday date={date} onStart={onStart} />
+
       <div className="areas">
         <Area kind="events" icon="cal" title="Termine" action="Termin hinzufügen" disabled={readOnly} onAction={() => setEditor({ initial: { date }, asEvent: true })}>
           {error && <p className="hint">Termine konnten nicht geladen werden.</p>}
@@ -101,6 +115,7 @@ export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'rout
             <div className="ev gap" key={`gap-${it.at}`}>
               <span>frei {hhmm(it.gap!.start)}–{hhmm(it.gap!.end)}</span>
               <button className="btn small" disabled={readOnly} onClick={() => setEditor({ initial: { date, time: hhmm(it.gap!.start), durationMin: Math.min(30, it.gap!.minutes) } })}>Hier einplanen</button>
+              {short && it.gap!.end > today() && it.gap!.minutes >= shortMin && <button className="btn small" onClick={() => onStart(short, date)}>{shortMin} min {short.title}</button>}
             </div>
           ))}
         </Area>
@@ -136,26 +151,13 @@ export default function TodayView({ onOpen = () => {} }: { onOpen?: (page: 'rout
             </div>
           </div>
         ))}
-        <button className="more" onClick={() => onOpen('eingang')}>Alle Notizen und Listen</button>
+        <button className="more" onClick={() => onOpen('eingang')}>Alle Notizen</button>
       </Area>
+
+      {!evening && review}
 
       {editor && <TaskEditor {...editor} onClose={() => { setEditor(null); reload(); }} />}
     </>
-  );
-}
-
-function Area({ kind, icon, title, action, actionIcon = 'plus', disabled, onAction, children }: {
-  kind: 'events' | 'tasks' | 'routines' | 'notes'; icon: string; title: string; action?: string; actionIcon?: string; disabled?: boolean; onAction?: () => void; children: ReactNode;
-}) {
-  return (
-    <section className={`area ${kind}`} aria-labelledby={`h-${kind}`}>
-      <div className="area-head">
-        <Icon name={icon} size={24} />
-        <h2 id={`h-${kind}`}>{title}</h2>
-        {action && <button className="area-add" aria-label={action} title={action} disabled={disabled} onClick={onAction}><Icon name={actionIcon} size={24} /></button>}
-      </div>
-      <div className="area-body">{children}</div>
-    </section>
   );
 }
 

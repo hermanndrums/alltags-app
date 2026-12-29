@@ -1,6 +1,5 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import App from './ui/App';
 import { ServicesContext, type Services } from './ui/useStore';
 import * as auth from './google/auth';
@@ -8,12 +7,15 @@ import { createCalendar } from './google/calendar';
 import { createDriveDataFile } from './google/drive';
 import { createStore } from './sync/store';
 import { initTheme } from './ui/theme';
+import { watchForUpdates } from './ui/update';
 import '@fontsource-variable/atkinson-hyperlegible-next/wght.css';
 import './ui/styles.css';
 
 initTheme();
-// Neue Version gefunden: Seite lädt sich selbst neu, sonst bliebe bis zum nächsten Öffnen die alte sichtbar.
-registerSW({ immediate: true });
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const scope = import.meta.env.BASE_URL;
+  watchForUpdates({ sw: navigator.serviceWorker, url: `${scope}sw.js`, scope, reload: () => location.reload() });
+}
 
 const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
 if (clientId) auth.initAuth(clientId);
