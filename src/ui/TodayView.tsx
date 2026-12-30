@@ -24,7 +24,7 @@ type Editor = { taskId?: string; initial?: Partial<Task>; asEvent?: boolean };
 const long = (iso: string) => parseISODate(iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** Übersicht: Tagesleiste, Schnelleingabe und alle Bereiche eines Tages auf einer Seite. */
-export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { onOpen?: (page: 'routinen' | 'eingang' | 'tagebuch') => void; onStart?: (p: Plan, date: string) => void }) {
+export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { onOpen?: (page: 'routinen' | 'eingang' | 'tagebuch' | 'monat') => void; onStart?: (p: Plan, date: string) => void }) {
   const { today } = useServices();
   const { data, update, readOnly } = useStore();
   const todayIso = toISODate(today());
@@ -58,7 +58,7 @@ export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { o
   const notes = openInbox(data);
   // Abends steht der Rückblick oben, bis der Tag abgeschlossen ist.
   const evening = today().getHours() >= 18 && !data.journal[todayIso]?.closed;
-  const review = isToday && <ReviewArea key="review" onDiary={() => onOpen('tagebuch')} />;
+  const review = isToday && <ReviewArea key="review" onDiary={() => onOpen('tagebuch')} onMonth={() => onOpen('monat')} />;
   const short = isToday ? plans(data).find((p) => p.short) : undefined;
   const shortMin = short ? estimateMinutes(data, short) : 0;
 

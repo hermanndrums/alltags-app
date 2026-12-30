@@ -10,13 +10,14 @@ import type { Plan } from '../domain/types';
 import PracticeView, { loadPractice, savePractice, type PracticeDraft } from './PracticeView';
 import ListsView from './ListsView';
 import { DiaryView } from './Review';
+import MonthView from './MonthView';
 import InboxView from './InboxView';
 import SettingsView from './SettingsView';
 import SearchDialog from './SearchDialog';
 import CaptureSheet from './CaptureSheet';
 import { Icon } from './Icon';
 
-export type Tab = 'heute' | 'woche' | 'sport' | 'ueben' | 'listen' | 'tagebuch' | 'routinen' | 'eingang' | 'einstellungen';
+export type Tab = 'heute' | 'woche' | 'sport' | 'ueben' | 'listen' | 'tagebuch' | 'monat' | 'routinen' | 'eingang' | 'einstellungen';
 
 const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: 'heute', label: 'Übersicht', icon: 'home' },
@@ -26,7 +27,7 @@ const NAV: { id: Tab; label: string; icon: string }[] = [
   { id: 'listen', label: 'Listen', icon: 'list' },
   { id: 'einstellungen', label: 'Einstellungen', icon: 'gear' },
 ];
-const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', sport: 'Sport', ueben: 'Üben', listen: 'Listen', tagebuch: 'Tagebuch', routinen: 'Routinen', eingang: 'Eingang', einstellungen: 'Einstellungen' };
+const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', sport: 'Sport', ueben: 'Üben', listen: 'Listen', tagebuch: 'Tagebuch', monat: 'Monatsübersicht', routinen: 'Routinen', eingang: 'Eingang', einstellungen: 'Einstellungen' };
 
 export default function App() {
   const { auth } = useServices();
@@ -105,6 +106,7 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
           {tab === 'ueben' && <PracticeView draft={practice} setDraft={setPractice} />}
           {tab === 'listen' && <ListsView />}
           {tab === 'tagebuch' && <DiaryView />}
+          {tab === 'monat' && <MonthView />}
           {tab === 'routinen' && <RoutinesView />}
           {tab === 'eingang' && <InboxView />}
           {tab === 'einstellungen' && <SettingsView />}

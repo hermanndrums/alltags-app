@@ -131,6 +131,11 @@ Handy: Leiste unten mit **Heute · Woche · Sport · Routinen · Eingang**; dazu
 - **Schnelleingabe** versteht „jeden Freitag“, „jeden Monatsersten“, „alle 8 Wochen“, „täglich“; der Knopf dazu schaltet es ab.
 - **Suche** über Aufgaben, Notizen, Listen, Tagebuch, Repertoire und Übenotizen; Umlaute und Großschreibung sind egal.
 
+### Monatsübersicht
+
+- Aus dem Bereich „Rückblick“ erreichbar, mit Blättern zwischen Monaten: Übezeit (Balken je Tag, Summe je Stück), Trainings je Plan, Routinen als „x von y“.
+- Routinen zählen ab ihrem ersten Haken; der laufende Tag zählt erst, wenn er erledigt ist. Aufgaben fehlen, weil erledigte nach 30 Tagen aufgeräumt werden.
+
 ### Sicherungskopie
 
 - In den Einstellungen als Datei speichern und einlesen. Vor dem Einlesen zeigt die App Datum und Inhalt.

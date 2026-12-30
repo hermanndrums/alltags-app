@@ -158,7 +158,7 @@ export function WeekReview({ onClose }: { onClose: () => void }) {
 }
 
 /** Bereich auf der Übersicht mit beiden Rückblicken. */
-export function ReviewArea({ onDiary }: { onDiary: () => void }) {
+export function ReviewArea({ onDiary, onMonth }: { onDiary: () => void; onMonth: () => void }) {
   const { today } = useServices();
   const { data } = useStore();
   const [show, setShow] = useState<'day' | 'week' | null>(null);
@@ -171,6 +171,7 @@ export function ReviewArea({ onDiary }: { onDiary: () => void }) {
         <button className="btn small" onClick={() => setShow('day')}>{closed ? 'Tag noch einmal ansehen' : 'Tag abschließen'}</button>
         <button className="btn small" onClick={() => setShow('week')}>Woche abschließen</button>
         <button className="btn small" onClick={onDiary}>Tagebuch</button>
+        <button className="btn small" onClick={onMonth}>Monatsübersicht</button>
       </div>
       {show === 'day' && <DayReview date={iso} onClose={() => setShow(null)} />}
       {show === 'week' && <WeekReview onClose={() => setShow(null)} />}
