@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useServices, useStore } from './useStore';
 import type { CalendarInfo } from '../google/calendar';
 import type { AppData, Settings } from '../domain/types';
+import BackupCard from './BackupCard';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from './theme';
 
 const THEMES: { id: ThemeChoice; label: string }[] = [
@@ -68,6 +69,8 @@ export default function SettingsView() {
             onBlur={(e) => { const v = e.currentTarget.value.trim(); if (v && v !== data.settings.boardUrl) update(patchSettings({ boardUrl: v })); }} />
         </label>
       </section>
+
+      <BackupCard />
 
       <section className="card" aria-label="Konto">
         <h2>Konto</h2>

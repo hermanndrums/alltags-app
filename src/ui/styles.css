@@ -374,3 +374,9 @@ input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; accent-
 .hit { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: 8px 0; border: none; border-bottom: 1px solid var(--hairline); background: none; color: var(--ink); text-align: left; justify-content: center; overflow-wrap: anywhere; }
 .hit > span:first-child { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .rep { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Sicherungskopie: das Dateifeld liegt unsichtbar im Knopf und bleibt per Tastatur erreichbar */
+.filebtn { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.filebtn input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.filebtn:focus-within { outline: 3px solid var(--ink); outline-offset: 2px; }
+.filebtn.off { opacity: .5; }

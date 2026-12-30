@@ -131,6 +131,11 @@ Handy: Leiste unten mit **Heute · Woche · Sport · Routinen · Eingang**; dazu
 - **Schnelleingabe** versteht „jeden Freitag“, „jeden Monatsersten“, „alle 8 Wochen“, „täglich“; der Knopf dazu schaltet es ab.
 - **Suche** über Aufgaben, Notizen, Listen, Tagebuch, Repertoire und Übenotizen; Umlaute und Großschreibung sind egal.
 
+### Sicherungskopie
+
+- In den Einstellungen als Datei speichern und einlesen. Vor dem Einlesen zeigt die App Datum und Inhalt.
+- „Fehlendes ergänzen“ holt Fehlendes und Gelöschtes zurück und lässt Vorhandenes unberührt; „Alles ersetzen“ (mit Rückfrage) stellt genau den Stand der Kopie her. Beides gilt für alle Geräte und lässt sich direkt danach zurücknehmen.
+
 ## Umsetzung in Stufen
 
 Jede Stufe ist für sich nutzbar.
