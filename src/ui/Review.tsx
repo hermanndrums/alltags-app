@@ -3,6 +3,7 @@ import { addDays, hhmm, parseISODate, toISODate, weekDates } from '../domain/dat
 import { diary, openUntil, putJournal, reviewWeek } from '../domain/review';
 import { isRoutineDone, routinesDueOn } from '../domain/routines';
 import { eventsOn, parseLesson } from '../domain/schedule';
+import { reopenTask, skipTask } from '../domain/repeat';
 import { dueOn, history } from '../domain/sport';
 import { minutesLabel, practiceLog } from '../domain/practice';
 import { somedayTasks, tasksForDay } from '../domain/tasks';
@@ -63,12 +64,12 @@ function Sort({ tasks, days, none }: { tasks: Task[]; days: { date: string | nul
               ? <button className="btn small" aria-label={`Bearbeiten: ${t.title}`} disabled={readOnly} onClick={() => setEditor(t.id)}>Bearbeiten (steht im Kalender)</button>
               : <>
                   {days.filter((d) => d.date !== t.date).map((d) => <button key={d.name} className="btn small" aria-label={`${d.name}: ${t.title}`} disabled={readOnly} onClick={() => update(patchTask(t.id, { date: d.date, ...(d.date ? {} : { time: undefined }) }))}>{d.label}</button>)}
-                  <button className="btn small danger" aria-label={`Streichen: ${t.title}`} disabled={readOnly} onClick={() => { update(patchTask(t.id, { deleted: true })); setStruck(t.id); }}>Streichen</button>
+                  <button className="btn small danger" aria-label={`${t.repeat ? 'Auslassen' : 'Streichen'}: ${t.title}`} disabled={readOnly} onClick={() => { update(t.repeat ? skipTask(t.id) : patchTask(t.id, { deleted: true })); setStruck(t.id); }}>{t.repeat ? 'Auslassen' : 'Streichen'}</button>
                 </>}
           </div>
         </div>
       ))}
-      {gone?.deleted && <div className="confirm"><span>„{gone.title}“ gestrichen.</span><button className="btn small" aria-label={`Rückgängig: ${gone.title}`} onClick={() => { update(patchTask(gone.id, { deleted: false })); setStruck(null); }}>Rückgängig</button></div>}
+      {gone?.deleted && <div className="confirm"><span>„{gone.title}“ {gone.repeat ? 'ausgelassen' : 'gestrichen'}.</span><button className="btn small" aria-label={`Rückgängig: ${gone.title}`} onClick={() => { update(reopenTask(gone.id)); setStruck(null); }}>Rückgängig</button></div>}
       {editor && <TaskEditor taskId={editor} onClose={() => setEditor(null)} />}
     </>
   );

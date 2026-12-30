@@ -3,6 +3,7 @@ import { useServices, useStore } from './useStore';
 import { DEFAULT_DURATION_MIN, newId, type Task } from '../domain/types';
 import { addDays, parseISODate, toISODate } from '../domain/dates';
 import { parseQuick } from '../domain/quick';
+import { repeatLabel } from '../domain/repeat';
 import { patchTask, putNote, putTask } from './actions';
 import TaskEditor from './TaskEditor';
 import { ColorPicker } from './ColorPicker';
@@ -24,6 +25,7 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
   const [note, setNote] = useState(false);
   const [cal, setCal] = useState(false);
   const [colorId, setColorId] = useState<string>();
+  const [once, setOnce] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -31,11 +33,13 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
 
   const todayIso = toISODate(today());
   const tomorrow = addDays(todayIso, 1);
-  const parts = parseQuick(text, todayIso);
+  const auto = parseQuick(text, todayIso);
+  const parts = once ? parseQuick(text, todayIso, false) : auto;
   const date = pick !== undefined ? pick : parts.date !== undefined ? parts.date : defaultDate;
   const time = date === null ? undefined : parts.time;
   // Bei „Irgendwann“ per Knopf bliebe sonst ein genannter Tag unbemerkt auf der Strecke.
   const title = pick === null ? text.trim() : parts.title;
+  const repeat = parts.repeat && date ? { ...parts.repeat, from: date, slot: date } : undefined;
   const other = !note && date !== null && (otherDay || (date !== todayIso && date !== tomorrow));
   const day = (iso: string) => (iso ? parseISODate(iso).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' }) : '');
   const withTime = (label: string) => (time ? `${label}, ${time}` : label);
@@ -50,6 +54,7 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
     setText('');
     choose(undefined);
     setCal(false);
+    setOnce(false);
     setColorId(undefined);
   }
   const refuse = (msg: string) => { setError(msg); input.current?.focus(); };
@@ -70,7 +75,7 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
     if (date === '') return setError('Bitte einen Tag auswählen.');
     const withCal = cal && date !== null;
     if (withCal && !time) return refuse('Für den Kalender fehlt die Uhrzeit. Schreib sie einfach dazu, z. B. „14 Uhr“.');
-    const t: Task = { id: newId(), updatedAt: 0, title, date, time, durationMin: parts.durationMin ?? DEFAULT_DURATION_MIN, done: false, ...(withCal && colorId && { colorId }) };
+    const t: Task = { id: newId(), updatedAt: 0, title, date, time, durationMin: parts.durationMin ?? DEFAULT_DURATION_MIN, done: false, ...(withCal && colorId && { colorId }), ...(repeat && { repeat }) };
     update(putTask(t));
     reset();
     if (withCal) {
@@ -82,7 +87,7 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
         return setError(`„${title}“ ist gespeichert, aber Google Kalender hat nicht geantwortet. Über die Aufgabe kannst du es später noch einmal eintragen.`);
       } finally { setBusy(false); }
     }
-    setMessage(`Eingetragen: ${title}, ${date === null ? 'irgendwann' : day(date)}${time ? `, ${time} Uhr` : ''}${withCal ? ', auch im Kalender' : ''}`);
+    setMessage(`Eingetragen: ${title}, ${date === null ? 'irgendwann' : day(date)}${time ? `, ${time} Uhr` : ''}${repeat ? `, ${repeatLabel(repeat)}` : ''}${withCal ? ', auch im Kalender' : ''}`);
     onDone?.();
   }
 
@@ -110,7 +115,8 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
           {chip('Irgendwann', !note && date === null, () => choose(null))}
           {chip('Nur Notiz', note, () => choose(undefined, { note: true }))}
           {chip('In Google Kalender', cal && !note && date !== null, () => { setCal(!cal); setError(''); }, true, note || date === null)}
-          {!note && <button type="button" className="qmore" disabled={readOnly} onClick={() => { saved.current = false; setDetails({ title, date, time, durationMin: parts.durationMin ?? DEFAULT_DURATION_MIN, colorId: cal ? colorId : undefined }); }}>Mehr Angaben</button>}
+          {!note && <button type="button" className="qmore" disabled={readOnly} onClick={() => { saved.current = false; setDetails({ title, date, time, durationMin: parts.durationMin ?? DEFAULT_DURATION_MIN, colorId: cal ? colorId : undefined, repeat }); }}>Mehr Angaben</button>}
+          {auto.repeat && !note && date !== null && <button type="button" className={`qchip${once ? '' : ' on'}`} aria-pressed={!once} aria-label={`Wiederholt sich: ${repeatLabel(auto.repeat)}`} disabled={readOnly} onClick={() => setOnce(!once)}><Icon name="repeat" size={18} />{repeatLabel(auto.repeat)}</button>}
         </div>
         {other && <label className="field quick-day">Tag auswählen<input type="date" value={date ?? ''} onChange={(e) => choose(e.target.value, { other: true })} /></label>}
         {cal && !note && date !== null && <ColorPicker value={colorId} onChange={setColorId} />}

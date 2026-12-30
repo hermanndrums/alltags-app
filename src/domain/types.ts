@@ -6,6 +6,9 @@ export interface Entry {
   deleted?: boolean;
 }
 
+/** Wiederholung: `from` gibt den Takt vor, `slot` ist der Termin dieser Aufgabe darin (bleibt beim Verschieben). */
+export interface Repeat { every: number; unit: 'day' | 'week' | 'month'; from: string; slot: string }
+
 export interface Task extends Entry {
   title: string;
   /** 'YYYY-MM-DD' oder null = „Irgendwann“ */
@@ -19,6 +22,9 @@ export interface Task extends Entry {
   calendarEventId?: string;
   /** Terminfarbe in Google Kalender ('1'–'11'); fehlt = Farbe des Kalenders. */
   colorId?: string;
+  repeat?: Repeat;
+  /** Beim Abhaken angelegte nächste Aufgabe. */
+  nextId?: ID;
 }
 
 export interface Routine extends Entry {

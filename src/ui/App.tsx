@@ -12,6 +12,7 @@ import ListsView from './ListsView';
 import { DiaryView } from './Review';
 import InboxView from './InboxView';
 import SettingsView from './SettingsView';
+import SearchDialog from './SearchDialog';
 import CaptureSheet from './CaptureSheet';
 import { Icon } from './Icon';
 
@@ -51,6 +52,7 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
   const { readOnly, status } = useStore();
   const [tab, setTabState] = useState<Tab>('heute');
   const setTab = (t: Tab) => { setTabState(t); window.scrollTo(0, 0); };
+  const [searching, setSearching] = useState(false);
   const [capture, setCapture] = useState(false);
   const [workout, setWorkoutState] = useState<Draft | null>(loadDraft);
   const [practice, setPracticeState] = useState<PracticeDraft | null>(loadPractice);
@@ -71,10 +73,12 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
             </button>
           ))}
         </nav>
+        <button className="tab find-top" onClick={() => setSearching(true)}><Icon name="search" />Suchen</button>
       </header>
       <div className="page">
         {readOnly && <div className="banner" role="status">Keine Verbindung – nur Ansicht</div>}
-        {!readOnly && (!signedIn || status === 'auth') && (
+        {!readOnly && status === 'offline' && <div className="banner" role="status">Keine Verbindung – du kannst weiterarbeiten. Deine Änderungen werden später übertragen.</div>}
+        {!readOnly && status !== 'offline' && (!signedIn || status === 'auth') && (
           <div className="banner" role="status">
             <span>Nicht mit Google verbunden – deine Änderungen bleiben auf dem Gerät und werden nach dem Anmelden übertragen.</span>
             <button className="btn small" onClick={onSignIn}>Bei Google anmelden</button>
@@ -109,9 +113,11 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
       {!readOnly && (
         <div className={`capture-bar${tab === 'heute' ? ' phone-only' : ''}`}>
           <button className="capture-btn" onClick={() => setCapture(true)}><Icon name="plus" size={24} />Schnell notieren</button>
+          <button className="find-bar" aria-label="Suchen" title="Suchen" onClick={() => setSearching(true)}><Icon name="search" size={24} /></button>
         </div>
       )}
       {workout && training && <WorkoutView draft={workout} setDraft={setWorkout} onPause={() => setTraining(false)} />}
+      {searching && <SearchDialog onOpen={setTab} onClose={() => setSearching(false)} />}
       {capture && <CaptureSheet onClose={() => setCapture(false)} />}
     </div>
   );

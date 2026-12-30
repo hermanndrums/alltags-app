@@ -1,3 +1,4 @@
+import type { Repeat } from './types';
 import { addDays, parseISODate, toISODate, weekdayIndex } from './dates';
 
 export interface QuickParts {
@@ -6,6 +7,7 @@ export interface QuickParts {
   date?: string | null;
   time?: string;
   durationMin?: number;
+  repeat?: Pick<Repeat, 'every' | 'unit'>;
 }
 
 const WEEKDAYS = ['montag', 'dienstag', 'mittwoch', 'donnerstag', 'freitag', 'samstag', 'sonntag'];
@@ -22,7 +24,7 @@ const clock = (h: string | number, m: string | number = 0): string | null =>
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 
 /** Liest Tag und Uhrzeit aus einem Satz wie „Saiten kaufen morgen 9 Uhr“. */
-export function parseQuick(text: string, today: string): QuickParts {
+export function parseQuick(text: string, today: string, repeats = true): QuickParts {
   let rest = text.trim();
   /** Sucht ein Muster; liefert `read` einen Wert, wird die Stelle aus dem Text genommen. */
   function take<R>(pattern: string, read: (m: RegExpExecArray) => R | null, flags = 'iu'): R | null {
@@ -49,6 +51,21 @@ export function parseQuick(text: string, today: string): QuickParts {
     return addDays(today, (WEEKDAYS.indexOf(m[2].toLowerCase()) - weekdayIndex(today) + 7) % 7 || 7);
   };
 
+  type Rep = { every: number; unit: Repeat['unit']; date?: string };
+  const UNIT = { tag: 'day', woche: 'week', monat: 'month', jahr: 'month' } as const;
+  const rep: Rep | null = !repeats ? null
+    : take(`jeden\\s+(${WEEKDAYS.join('|')})${END}`, (m): Rep => ({ every: 1, unit: 'week', date: addDays(today, (WEEKDAYS.indexOf(m[2].toLowerCase()) - weekdayIndex(today) + 7) % 7) }))
+    ?? take(`(?:an\\s+)?jede[nm]\\s+Monatsersten${END}`, (): Rep => {
+      const d = parseISODate(today);
+      return { every: 1, unit: 'month', date: d.getDate() === 1 ? today : toISODate(new Date(d.getFullYear(), d.getMonth() + 1, 1)) };
+    })
+    ?? take(`jede[ns]?\\s+(Tag|Woche|Monat|Jahr)${END}`, (m): Rep => ({ every: /jahr/i.test(m[2]) ? 12 : 1, unit: UNIT[m[2].toLowerCase() as keyof typeof UNIT] }))
+    ?? take(`(täglich|wöchentlich|monatlich|jährlich)${END}`, (m): Rep => {
+      const w = m[2].toLowerCase();
+      return { every: w === 'jährlich' ? 12 : 1, unit: w === 'täglich' ? 'day' : w === 'wöchentlich' ? 'week' : 'month' };
+    })
+    ?? take(`alle\\s+(\\d{1,2})\\s+(Tage|Wochen|Monate)${END}`, (m): Rep | null =>
+      (Number(m[2]) ? { every: Number(m[2]), unit: /^t/i.test(m[3]) ? 'day' : /^w/i.test(m[3]) ? 'week' : 'month' } : null));
   let date: string | null | undefined =
     take(`(?:am\\s+)?(\\d{1,2})\\.\\s*(${MONTHS.join('|')})(?:\\s+(\\d{4}))?${END}`, (m) => byDate(m[2], MONTHS.indexOf(m[3].toLowerCase()) + 1, m[4]))
     ?? take(`(?:am\\s+)?(\\d{1,2})\\.\\s?(\\d{1,2})\\.(\\d{4}|\\d{2})?${END}`, (m) => byDate(m[2], Number(m[3]), m[4]))
@@ -63,6 +80,8 @@ export function parseQuick(text: string, today: string): QuickParts {
     date = take(`([Hh]eute|[Üü]bermorgen|[Mm]orgen)${END}`, near, 'u') ?? take(weekday, readWeekday) ?? undefined;
   }
   if (date === undefined && take(`irgendwann${END}`, () => true)) date = null;
+
+  if (date === undefined && rep?.date) date = rep.date;
 
   let time: string | undefined;
   let durationMin: number | undefined;
@@ -81,7 +100,7 @@ export function parseQuick(text: string, today: string): QuickParts {
       ?? undefined;
   }
 
-  const untouched = date === undefined && time === undefined;
+  const untouched = date === undefined && time === undefined && !rep;
   const title = untouched ? text.trim() : rest.replace(/\s+/g, ' ').replace(/\s+([,;.!?])/g, '$1').replace(/([,;])(?:\s*[,;])+/g, '$1').replace(/^[\s,;–-]+|[\s,;–-]+$/g, '');
-  return { title, ...(date !== undefined && { date }), ...(time && { time }), ...(durationMin && { durationMin }) };
+  return { title, ...(date !== undefined && { date }), ...(time && { time }), ...(durationMin && { durationMin }), ...(rep && { repeat: { every: rep.every, unit: rep.unit } }) };
 }

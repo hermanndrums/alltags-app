@@ -10,6 +10,7 @@ const PATHS: Record<string, JSX.Element> = {
   out: <path d="M7 17L17 7M9 7h8v8" />,
   cal: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l5 5" /></>,
   repeat: <path d="M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5" />,
   inbox: <path d="M4 13l2-8h12l2 8v6H4zM4 13h5l1 2h4l1-2h5" />,
   edit: <path d="M4 20l1-4L16 5l3 3L8 19z" />,

@@ -1,5 +1,6 @@
 import type { AppData, ID, Task } from '../domain/types';
 import { DEFAULT_DURATION_MIN, newId } from '../domain/types';
+import { completeTask, reopenTask } from '../domain/repeat';
 import { checkId, isRoutineDone } from '../domain/routines';
 
 export const patchTask = (id: ID, patch: Partial<Task>) => (d: AppData, now: number): AppData => ({
@@ -27,10 +28,8 @@ export const noteToTask = (noteId: ID, date: string) => (d: AppData, now: number
   };
 };
 
-export const toggleTask = (id: ID) => (d: AppData, now: number): AppData => {
-  const done = !d.tasks[id].done;
-  return patchTask(id, { done, doneAt: done ? now : undefined })(d, now);
-};
+export const toggleTask = (id: ID) => (d: AppData, now: number): AppData =>
+  (d.tasks[id].done ? reopenTask(id) : completeTask(id))(d, now);
 
 export const toggleRoutine = (routineId: ID, date: string) => (d: AppData, now: number): AppData => {
   const id = checkId(routineId, date);

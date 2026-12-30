@@ -21,7 +21,7 @@ export function memoryStore(initial: AppData = emptyData(0), opts: { readOnly?: 
   };
 }
 
-export function makeServices(o: { data?: AppData; events?: CalEvent[]; signedIn?: boolean; session?: boolean; readOnly?: boolean } = {}) {
+export function makeServices(o: { data?: AppData; events?: CalEvent[]; signedIn?: boolean; session?: boolean; readOnly?: boolean; status?: SyncStatus } = {}) {
   let signedIn = o.signedIn ?? true;
   let session = o.session ?? false;
   const authLs = new Set<(s: boolean) => void>();
@@ -33,7 +33,7 @@ export function makeServices(o: { data?: AppData; events?: CalEvent[]; signedIn?
     deleteTaskEvent: vi.fn(async (): Promise<'ok' | 'gone'> => 'ok'),
   };
   const services: Services = {
-    store: memoryStore(o.data, { readOnly: o.readOnly, status: o.readOnly ? 'offline' : 'idle' }),
+    store: memoryStore(o.data, { readOnly: o.readOnly, status: o.status ?? (o.readOnly ? 'offline' : 'idle') }),
     auth: ({
       isSignedIn: () => signedIn,
       hasSession: () => session || signedIn,

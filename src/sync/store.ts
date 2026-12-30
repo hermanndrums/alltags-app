@@ -37,6 +37,7 @@ export function createStore(deps: {
   let knownVersion: string | null = null;
   let status: SyncStatus = 'idle';
   let readOnly = false;
+  let known = cached !== null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const listeners = new Set<() => void>();
 
@@ -47,7 +48,8 @@ export function createStore(deps: {
   };
   const setStatus = (s: SyncStatus) => { status = s; emit(); };
   const tidy = (d: AppData) => purgeTombstones(cleanupDone(d, deps.now()), deps.now(), TOMBSTONE_MS);
-  const fail = (e: unknown) => setStatus(e instanceof AuthRequiredError ? 'auth' : 'error');
+  // fetch meldet fehlendes Netz als TypeError, auch bei WLAN ohne Internet.
+  const fail = (e: unknown) => setStatus(e instanceof AuthRequiredError ? 'auth' : e instanceof TypeError ? 'offline' : 'error');
 
   // Laden und Speichern laufen nie gleichzeitig: sonst könnte ein veralteter Lesestand
   // eine gerade gespeicherte Änderung auf dem Bildschirm überschreiben.
@@ -56,7 +58,8 @@ export function createStore(deps: {
 
   async function doLoad() {
     if (!isOnline()) {
-      readOnly = true;
+      // Ohne bekannten Stand wäre jede Eingabe eine zweite, leere Datenbank.
+      readOnly = !known;
       setStatus('offline');
       return;
     }
@@ -70,11 +73,12 @@ export function createStore(deps: {
         const remote = await deps.file.read(f.id);
         fileId = f.id;
         knownVersion = remote.version;
-        const known = completeData(remote.data);
-        data = dirty ? mergeData(data, known) : known;
+        const theirs = completeData(remote.data);
+        data = dirty ? mergeData(data, theirs) : theirs;
       }
       data = tidy(data);
       readOnly = false;
+      known = true;
       persist();
       setStatus('idle');
       if (dirty) schedule();
@@ -85,6 +89,7 @@ export function createStore(deps: {
 
   async function doFlush() {
     if (!dirty || !fileId || readOnly) return;
+    if (!isOnline()) return setStatus('offline');
     const startedAt = changeNo;
     setStatus('saving');
     try {

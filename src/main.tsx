@@ -30,7 +30,14 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && auth.isSignedIn()) void store.load();
   if (document.visibilityState === 'hidden') void store.flush();
 });
-window.addEventListener('online', sync);
+// Auch ohne gültige Anmeldung laden: der Hinweis wechselt dann von „offline“ zu „anmelden“.
+window.addEventListener('online', () => { if (auth.hasSession()) void store.load().then(() => store.flush()); });
+window.addEventListener('offline', () => void store.load());
+if (!navigator.onLine) void store.load();
+// WLAN ohne Internet löst kein „online“ aus, deshalb regelmäßig nachsehen.
+setInterval(() => {
+  if (document.visibilityState === 'visible' && navigator.onLine && ['offline', 'error'].includes(store.status())) sync();
+}, 30_000);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

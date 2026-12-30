@@ -80,7 +80,7 @@ export default function WeekView() {
         <button className="check small" aria-label={`Erledigt: ${t.title}`} aria-pressed={t.done} disabled={readOnly} onClick={() => update(toggleTask(t.id))}>
           <span className={`box sm${t.done ? ' done' : ''}`}>{t.done && <Icon name="check" size={12} />}</span>
         </button>
-        <button className={`linklike t${t.done ? ' done-text' : ''}`} disabled={readOnly} onClick={() => setEditor({ taskId: t.id })}>{t.time ? `${t.time} ` : ''}{t.title}</button>
+        <button className={`linklike t${t.done ? ' done-text' : ''}`} disabled={readOnly} onClick={() => setEditor({ taskId: t.id })}>{t.time ? `${t.time} ` : ''}{t.title}{t.repeat && <> <Icon name="repeat" size={14} /></>}</button>
         <button className="iconbtn tiny" aria-label={`Verschieben: ${t.title}`} aria-expanded={menuFor === t.id} disabled={readOnly} onClick={() => setMenuFor(menuFor === t.id ? null : t.id)}><Icon name="more" size={16} /></button>
       </div>
       {menuFor === t.id && (

@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { useServices, useStore } from './useStore';
-import { DEFAULT_DURATION_MIN, newId, type ID, type Task } from '../domain/types';
+import { DEFAULT_DURATION_MIN, newId, type ID, type Repeat, type Task } from '../domain/types';
 import { toISODate } from '../domain/dates';
+import { skipTask } from '../domain/repeat';
+import { RepeatField, type Rhythm } from './RepeatField';
 import { ColorPicker } from './ColorPicker';
 import { Dialog } from './Dialog';
 import { patchTask, putTask } from './actions';
@@ -25,10 +27,19 @@ export default function TaskEditor({ taskId, initial, asEvent, onClose, onSaved 
   const [duration, setDuration] = useState(String(start.durationMin));
   const [note, setNote] = useState(start.note ?? '');
   const [colorId, setColorId] = useState(start.colorId);
+  const [rhythm, setRhythm] = useState<Rhythm | undefined>(start.repeat);
+  const [skipping, setSkipping] = useState(false);
   const [phase, setPhase] = useState<Phase>('edit');
   const [error, setError] = useState('');
   const timeRef = useRef<HTMLInputElement>(null);
 
+  /** Ein neuer Tag oder Abstand legt den Takt neu fest, sonst bleibt er. */
+  const repeat = (): Repeat | undefined => {
+    if (!rhythm || someday || !date) return undefined;
+    const old = start.repeat;
+    const same = old && existing && date === existing.date && old.every === rhythm.every && old.unit === rhythm.unit;
+    return same ? old : { every: rhythm.every, unit: rhythm.unit, from: date, slot: date };
+  };
   const draft = (): Task => ({
     ...start,
     title: title.trim(),
@@ -37,6 +48,7 @@ export default function TaskEditor({ taskId, initial, asEvent, onClose, onSaved 
     durationMin: Math.max(5, Number(duration) || DEFAULT_DURATION_MIN),
     note: note.trim() || undefined,
     colorId,
+    repeat: repeat(),
   });
   const linked = !!existing?.calendarEventId;
   const timeChanged = (t: Task) => t.date !== existing?.date || t.time !== existing?.time || t.durationMin !== existing?.durationMin;
@@ -98,12 +110,12 @@ export default function TaskEditor({ taskId, initial, asEvent, onClose, onSaved 
     onClose();
   }
 
-  async function remove(alsoCalendar: boolean) {
+  async function remove(alsoCalendar: boolean, skip = skipping) {
     if (alsoCalendar) {
       setPhase('busy');
       try { await calendar.deleteTaskEvent(existing!.calendarEventId!); } catch { return fail(); }
     }
-    update(patchTask(start.id, { deleted: true, calendarEventId: undefined }));
+    update(skip ? skipTask(start.id) : patchTask(start.id, { deleted: true, calendarEventId: undefined }));
     onClose();
   }
 
@@ -133,6 +145,7 @@ export default function TaskEditor({ taskId, initial, asEvent, onClose, onSaved 
                 <label className="field">Dauer (min)<input type="number" min={5} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} /></label>
               </div>
             )}
+            {!someday && !asEvent && <RepeatField value={rhythm} onChange={setRhythm} base={repeat()} today={toISODate(today())} />}
             {!someday && <ColorPicker value={colorId} onChange={setColorId} />}
             <label className="field">Notiz<textarea value={note} onChange={(e) => setNote(e.target.value)} /></label>
             {error && <p className="form-error" role="alert">{error}</p>}
@@ -161,8 +174,11 @@ export default function TaskEditor({ taskId, initial, asEvent, onClose, onSaved 
                 {!linked && !someday && (
                   <button className={`btn ${asEvent ? 'primary' : 'event'}`} disabled={phase === 'busy'} onClick={() => save(true)}>Speichern + in Kalender</button>
                 )}
+                {existing?.repeat && !existing.done && (
+                  <button className="btn" disabled={phase === 'busy'} onClick={() => { if (linked) { setSkipping(true); setPhase('askDelete'); } else remove(false, true); }}>Dieses Mal auslassen</button>
+                )}
                 {existing && (
-                  <button className="btn danger" disabled={phase === 'busy'} onClick={() => (linked ? setPhase('askDelete') : remove(false))}>Löschen</button>
+                  <button className="btn danger" disabled={phase === 'busy'} onClick={() => { if (linked) { setSkipping(false); setPhase('askDelete'); } else remove(false, false); }}>{existing.repeat ? 'Ganz löschen' : 'Löschen'}</button>
                 )}
               </div>
             )}

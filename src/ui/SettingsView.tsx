@@ -9,7 +9,7 @@ const THEMES: { id: ThemeChoice; label: string }[] = [
 ];
 
 const STATUS: Record<string, string> = {
-  idle: 'Alles gespeichert', saving: 'Speichert …', offline: 'Keine Verbindung – nur Ansicht',
+  idle: 'Alles gespeichert', saving: 'Speichert …', offline: 'Keine Verbindung – Änderungen bleiben auf dem Gerät und werden später übertragen',
   auth: 'Bitte neu anmelden', error: 'Speichern klappt gerade nicht – wird erneut versucht',
 };
 

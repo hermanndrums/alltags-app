@@ -98,18 +98,56 @@ test('ungespeicherte Änderungen überleben einen Neustart', async () => {
   expect(file.remote!.inbox.offen.text).toBe('offen');
 });
 
-test('offline: letzter Stand aus dem Zwischenspeicher, nur Ansicht', async () => {
-  const cached = addInbox('alt', 1)(emptyData(0));
-  localStorage.setItem('alltag.cache.v1', JSON.stringify(cached));
+test('offline: weiterarbeiten, später mit Änderungen vom anderen Gerät abgleichen', async () => {
+  localStorage.setItem('alltag.cache.v1', JSON.stringify(addInbox('alt', 1)(emptyData(0))));
+  const file = fakeFile(addInbox('alt', 1)(emptyData(0)));
+  let online = false;
+  const s = createStore({ file, storage: localStorage, now: () => now, isOnline: () => online });
+  await s.load();
+  expect(s.status()).toBe('offline');
+  expect(s.readOnly()).toBe(false);
+  s.update(addInbox('unterwegs', 2));
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(s.status()).toBe('offline');
+  expect(file.find).not.toHaveBeenCalled();
+  file.setRemote(addInbox('vomPC', 3)(file.remote!));
+  online = true;
+  await s.load();
+  await s.flush();
+  expect(s.status()).toBe('idle');
+  expect(Object.keys(file.remote!.inbox).sort()).toEqual(['alt', 'unterwegs', 'vomPC']);
+});
+
+test('offline eingetragen und App neu gestartet: nichts geht verloren', async () => {
   const file = fakeFile(emptyData(0));
-  const s = mk(file, false);
+  const s0 = mk(file);
+  await s0.load();
+  const s1 = mk(file, false);
+  await s1.load();
+  s1.update(addInbox('unterwegs', 2));
+  const s2 = mk(file);
+  await s2.load();
+  await s2.flush();
+  expect(file.remote!.inbox.unterwegs).toBeDefined();
+});
+
+test('offline ganz ohne bekannten Stand: nur Ansicht', async () => {
+  const s = mk(fakeFile(emptyData(0)), false);
   await s.load();
   expect(s.readOnly()).toBe(true);
-  expect(s.status()).toBe('offline');
-  expect(s.get().inbox.alt.text).toBe('alt');
   s.update(addInbox('neu', 2));
   expect(s.get().inbox.neu).toBeUndefined();
-  expect(file.find).not.toHaveBeenCalled();
+});
+
+test('WLAN ohne Internet zählt als offline', async () => {
+  const file = fakeFile(emptyData(0));
+  const s = mk(file);
+  await s.load();
+  file.failWrite = new TypeError('Failed to fetch');
+  s.update(addInbox('a', 1));
+  await s.flush();
+  expect(s.status()).toBe('offline');
+  expect(s.readOnly()).toBe(false);
 });
 
 test('load räumt alte erledigte Aufgaben und alte Löschmarken auf', async () => {

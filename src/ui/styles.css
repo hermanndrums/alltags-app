@@ -59,7 +59,9 @@ h1 { margin: 0; font-size: 27px; font-weight: 800; line-height: 1.15; }
   .content { padding: 12px 24px 32px; gap: 18px; }
   h1 { font-size: 32px; }
   .banner { margin: 0 24px 8px; }
-  .capture-bar.phone-only { display: none; }
+  .capture-bar.phone-only, .find-bar { display: none; }
+  .top .find-top { display: inline-flex; flex: none; }
+  .top nav { margin-left: auto; }
   .quick-inline { display: block; }
 }
 @media (min-width: 1240px) { .banner { margin-left: auto; margin-right: auto; width: 100%; } }
@@ -363,3 +365,12 @@ input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px; accent-
 .chart .pt { fill: var(--sport); stroke: var(--card); stroke-width: 2; }
 .chart text { fill: var(--ink); font-size: 19px; font-weight: 700; }
 .chart .ax { fill: var(--muted); font-size: 16px; font-weight: 400; }
+
+/* Suche und Wiederholung */
+@media (max-width: 899px) { .top .find-top { display: none; } }
+.capture-bar { gap: 8px; }
+.find-bar { flex: none; width: 54px; min-height: 54px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); align-items: center; justify-content: center; }
+@media (max-width: 899px) { .find-bar { display: inline-flex; } }
+.hit { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 48px; padding: 8px 0; border: none; border-bottom: 1px solid var(--hairline); background: none; color: var(--ink); text-align: left; justify-content: center; overflow-wrap: anywhere; }
+.hit > span:first-child { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.rep { display: inline-flex; align-items: center; gap: 6px; }

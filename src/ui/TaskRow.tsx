@@ -3,6 +3,7 @@ import type { Task } from '../domain/types';
 import { useServices, useStore } from './useStore';
 import { patchTask, toggleTask } from './actions';
 import { colorHex } from '../domain/colors';
+import { repeatLabel } from '../domain/repeat';
 import { Icon } from './Icon';
 
 /** Eine Aufgabe mit Haken, Uhrzeit und Kalender-Knopf. Tippen auf den Titel öffnet den Editor. */
@@ -30,6 +31,7 @@ export function TaskRow({ task, onOpen }: { task: Task; onOpen?: (t: Task) => vo
       </button>
       <div className="grow">
         <button className={`linklike${task.done ? ' done-text' : ''}`} onClick={() => onOpen?.(task)} disabled={!onOpen || readOnly}>{task.title}</button>
+        {task.repeat && <span className="hint rep"><Icon name="repeat" size={16} />{repeatLabel(task.repeat)}</span>}
         {task.time && (
           <span className="meta">
             {task.time} Uhr

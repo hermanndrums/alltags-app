@@ -22,7 +22,7 @@ test.each([
 
 test.each([
   'Mama anrufen', 'Montagsprobe vorbereiten', 'Morgenroutine planen', 'Guten Morgen Karte kaufen',
-  '1.5 Liter Milch', 'jeden Freitag üben', 'Rabatt um 3 Euro', 'Kapitel 2 bis 3 lesen', 'Treffen 31.2.', 'Code 25:70',
+  '1.5 Liter Milch', 'Rabatt um 3 Euro', 'Kapitel 2 bis 3 lesen', 'Treffen 31.2.', 'Code 25:70',
 ])('lässt „%s“ unverändert', (text) => {
   expect(p(text)).toEqual({ title: text });
 });

@@ -24,7 +24,6 @@ Der Nutzer ist **selbstständiger Musiklehrer**. Sein Hauptproblem: Im Alltag pa
 - Schreiben ins Unterrichtsboard (die App verweist nur darauf).
 - Mehrere Nutzer, Teilen, Zusammenarbeit.
 - Vollwertiger Kalender-Ersatz (Termine bearbeiten/löschen passiert weiter in Google Kalender).
-- Offline-Bearbeitung mit späterem Abgleich (Ansehen des letzten Stands offline ist ok, siehe unten).
 - Benachrichtigungen/Erinnerungen durch die App selbst – Erinnerungen kommen über Google Kalender, wenn eine Aufgabe dort eingetragen wurde.
 
 ## Anti-Ziele (wäre ein Fehlschlag, auch wenn es „funktioniert“)
@@ -126,6 +125,12 @@ Handy: Leiste unten mit **Heute · Woche · Sport · Routinen · Eingang**; dazu
 - **Listen**: beliebig viele (Einkauf, Ideen, Repertoire-Wünsche …), abhakbar.
 - **Eigenes Üben**: Übe-Routine mit Timer und Notiz „woran gearbeitet“; **Repertoire** mit Status lerne ich / kann ich / vorspielbereit.
 
+### Wiederkehrende Aufgaben und Suche (Stufe 4)
+
+- **Wiederholung:** Beim Abhaken oder Auslassen entsteht die nächste Aufgabe. Verschieben ändert nur dieses Mal, ein neuer Tag im Bearbeiten-Fenster den Takt. In den Kalender kommt nur der einzelne Termin, nie automatisch.
+- **Schnelleingabe** versteht „jeden Freitag“, „jeden Monatsersten“, „alle 8 Wochen“, „täglich“; der Knopf dazu schaltet es ab.
+- **Suche** über Aufgaben, Notizen, Listen, Tagebuch, Repertoire und Übenotizen; Umlaute und Großschreibung sind egal.
+
 ## Umsetzung in Stufen
 
 Jede Stufe ist für sich nutzbar.
@@ -152,7 +157,7 @@ Jede Stufe ist für sich nutzbar.
   - `drive.appdata` für den versteckten App-Ordner (die App sieht sonst nichts im Drive).
 - **Daten** liegen als eine JSON-Datei im Drive-App-Ordner. Inhalt: Aufgaben, Routinen, Routinen-Haken pro Datum, Einstellungen, Versionsnummer.
 - **Abgleich:** Beim Öffnen und beim Zurückkehren in die App wird die Datei neu geladen. Jede Änderung wird kurz verzögert (ca. 1 s) gespeichert. Vor dem Speichern prüft die App, ob die Datei seit dem letzten Laden von einem anderen Gerät geändert wurde; wenn ja, werden die Änderungen **pro Eintrag zusammengeführt** (jüngste Änderung je Aufgabe/Routine gewinnt), statt die ganze Datei zu überschreiben.
-- **Offline:** Der zuletzt geladene Stand wird lokal zwischengespeichert und kann angesehen werden; Bearbeiten ist gesperrt mit Hinweis „Keine Verbindung“.
+- **Offline (Stufe 4):** Eintragen und Bearbeiten gehen ohne Verbindung weiter; Änderungen liegen auf dem Gerät und werden beim nächsten Kontakt pro Eintrag zusammengeführt (jüngere Änderung gewinnt). Nur ganz ohne bekannten Stand bleibt die App gesperrt. Kalendereinträge brauchen Verbindung.
 - **Einrichtung durch den Nutzer** (einmalig, mit Anleitung): Google-Cloud-Projekt anlegen, Kalender- und Drive-API aktivieren, OAuth-Client (Web) mit der Hosting-Adresse anlegen, sich selbst als Testnutzer eintragen.
 
 ## Einschränkungen

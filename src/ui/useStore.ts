@@ -40,12 +40,19 @@ export function useStore(): { data: AppData; status: SyncStatus; readOnly: boole
 
 /** Termine der sichtbaren Kalender im Zeitraum [from, to). */
 export function useEvents(from: Date, to: Date): { events: CalEvent[]; error: boolean; reload: () => void } {
-  const { calendar } = useServices();
+  const { calendar, auth } = useServices();
   const { data } = useStore();
   const visible = data.settings.visibleCalendarIds;
   const [events, setEvents] = useState<CalEvent[]>([]);
   const [error, setError] = useState(false);
   const [n, setN] = useState(0);
+  // Zurück im Netz oder neu angemeldet: Termine gleich nachladen.
+  useEffect(() => {
+    const again = () => setN((x) => x + 1);
+    window.addEventListener('online', again);
+    const off = auth.onAuthChange((s) => { if (s) again(); });
+    return () => { window.removeEventListener('online', again); off(); };
+  }, [auth]);
   const key = `${from.getTime()}|${to.getTime()}|${visible?.join(',') ?? '*'}|${n}`;
   useEffect(() => {
     let alive = true;
