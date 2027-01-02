@@ -79,7 +79,7 @@ function DayBars({ days, month }: { days: MonthOverview['perDay']; month: string
   const step = (W - 2 * X) / days.length;
   const h = (n: number) => (n ? Math.max(3, (n / max) * (H - T - B)) : 0);
   const base = H - B;
-  const labelX = Math.min(W - X - 34, Math.max(X + 34, X + (top + 0.5) * step));
+  const labelX = Math.min(W - X - 50, Math.max(X + 50, X + (top + 0.5) * step));
   return (
     <figure className="chart">
       <figcaption>{on === null ? 'Übezeit je Tag' : `${day(days[on].date)}: ${days[on].minutes ? minutesLabel(days[on].minutes) : 'nicht geübt'}`}</figcaption>

@@ -3,6 +3,7 @@ import { parseISODate, toISODate } from '../domain/dates';
 import { DEFAULT_GOAL, dueOn, estimateMinutes, history, isDone, plans, weekCount } from '../domain/sport';
 import type { ID, Plan } from '../domain/types';
 import { ExerciseEditor, ExerciseGrid, ExerciseGuide } from './Exercises';
+import { Expand } from './Expand';
 import { Icon } from './Icon';
 import PlanEditor, { Stepper } from './PlanEditor';
 import { ProgressArea } from './Progress';
@@ -28,7 +29,7 @@ export default function SportView({ onStart }: { onStart: (p: Plan, date: string
   return (
     <>
       <TrainingToday date={iso} onStart={onStart} />
-      {!due.length && <p className="hint">Heute ist kein Training geplant. Wähle unten einen Plan oder lege in „Bearbeiten“ feste Tage fest.</p>}
+      {!due.length && <p className="hint">Heute ist kein Training geplant. Starte unten einen Plan oder tippe ihn an, um Tage festzulegen.</p>}
       <div className="goal">
         <b>Diese Woche: {count} von {goal}</b>
         <div className="bars" aria-hidden="true">{Array.from({ length: goal }, (_, i) => <span key={i} className={i < count ? 'full' : ''} />)}</div>
@@ -39,14 +40,11 @@ export default function SportView({ onStart }: { onStart: (p: Plan, date: string
         <div className="area-head"><Icon name="repeat" size={24} /><h2 id="h-plans">Meine Pläne</h2><button className="area-add" aria-label="Neuer Plan" title="Neuer Plan" disabled={readOnly} onClick={() => setPlan('new')}><Icon name="plus" size={24} /></button></div>
         <div className="area-body plans">
           {plans(data).map((p) => (
-            <div className="plan" key={p.id}>
-              <div className="grow"><b>{p.title}</b><span className="hint">{p.items.length} {p.items.length === 1 ? 'Übung' : 'Übungen'} · ca. {estimateMinutes(data, p)} min{p.weekdays.length ? ` · ${p.weekdays.map((w) => SHORT[w]).join(', ')}` : ''}</span></div>
-              <div className="actions">
-                <button className="btn sport" aria-label={`Start: ${p.title}`} onClick={() => onStart(p, iso)}><Icon name="play" />Start</button>
+            <Expand key={p.id} head={<><b>{p.title}</b> <span className="hint">{p.items.length} {p.items.length === 1 ? 'Übung' : 'Übungen'} · ca. {estimateMinutes(data, p)} min{p.weekdays.length ? ` · ${p.weekdays.map((w) => SHORT[w]).join(', ')}` : ''}</span></>}
+              side={<button className="btn sport" aria-label={`Start: ${p.title}`} onClick={() => onStart(p, iso)}>Start</button>}>
                 <button className="btn small" aria-label={`Einplanen: ${p.title}`} disabled={readOnly} onClick={() => setSchedule(p)}>Einplanen</button>
                 <button className="btn small" aria-label={`Bearbeiten: ${p.title}`} disabled={readOnly} onClick={() => setPlan(p)}>Bearbeiten</button>
-              </div>
-            </div>
+            </Expand>
           ))}
         </div>
       </section>

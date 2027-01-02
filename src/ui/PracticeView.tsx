@@ -4,6 +4,7 @@ import { STATUSES, finishPractice, livePieces, minutesLabel, practiceLog, practi
 import { newId, type ID, type Piece, type PieceStatus } from '../domain/types';
 import { Area } from './Area';
 import { Dialog } from './Dialog';
+import { Expand } from './Expand';
 import { Icon } from './Icon';
 import { useServices, useStore } from './useStore';
 
@@ -58,7 +59,8 @@ export default function PracticeView({ draft, setDraft }: { draft: PracticeDraft
 
   return (
     <>
-      <Area kind="practice" icon="timer" title="Übe-Timer">
+      <Area kind="practice hero" icon="timer" title="Übe-Timer">
+        <p className="total"><b>{minutesLabel(week.minutes)}</b> <span>diese Woche, an {week.days} {week.days === 1 ? 'Tag' : 'Tagen'}</span></p>
         {form ? (
           <form className="pform" onSubmit={save}>
             <div className="fields">
@@ -90,7 +92,6 @@ export default function PracticeView({ draft, setDraft }: { draft: PracticeDraft
             <button className="btn" disabled={readOnly} onClick={() => { setError(''); setForm({ date: iso, minutes: '30', note: '', pieceId: '', timed: false }); }}>Zeit nachtragen</button>
           </div>
         )}
-        <p className="hint">Diese Woche: {minutesLabel(week.minutes)} an {week.days} {week.days === 1 ? 'Tag' : 'Tagen'}</p>
       </Area>
 
       <Area kind="practice" icon="music" title="Repertoire" action="Stück hinzufügen" disabled={readOnly} onAction={() => setPiece('new')}>
@@ -99,16 +100,14 @@ export default function PracticeView({ draft, setDraft }: { draft: PracticeDraft
           const list = pieces.filter((p) => p.status === s.id);
           return list.length > 0 && (
             <div key={s.id} className="group">
-              <h3>{s.label} ({list.length})</h3>
+              <h3>{s.label} <span className="count">{list.length}</span></h3>
               {list.map((p) => (
-                <div className="plan" key={p.id}>
-                  <div className="grow"><b>{p.title}</b>{p.composer && <span className="hint">{p.composer}</span>}{p.note && <span className="hint">{p.note}</span>}</div>
-                  <div className="actions">
+                <Expand key={p.id} arrow head={<><span>{p.title}</span> {p.composer && <span className="hint">{p.composer}</span>}</>}>
+                    {p.note && <p className="hint wide">{p.note}</p>}
                     {!draft && <button className="btn small" aria-label={`Üben: ${p.title}`} onClick={() => start(p.id)}>Üben</button>}
                     <select className="input" aria-label={`Stand: ${p.title}`} value={p.status} disabled={readOnly} onChange={(e) => update((d, now) => ({ ...d, pieces: { ...d.pieces, [p.id]: { ...p, status: e.target.value as PieceStatus, updatedAt: now } } }))}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
                     <button className="btn small" aria-label={`Bearbeiten: ${p.title}`} disabled={readOnly} onClick={() => setPiece(p)}>Bearbeiten</button>
-                  </div>
-                </div>
+                </Expand>
               ))}
             </div>
           );

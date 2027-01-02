@@ -9,8 +9,8 @@ import { minutesLabel, practiceLog } from '../domain/practice';
 import { somedayTasks, tasksForDay } from '../domain/tasks';
 import type { AppData, Task } from '../domain/types';
 import { patchTask, toggleRoutine } from './actions';
-import { Area } from './Area';
 import { Dialog } from './Dialog';
+import { Fold } from './Expand';
 import { Icon } from './Icon';
 import { InboxItems } from './InboxView';
 import TaskEditor from './TaskEditor';
@@ -158,24 +158,25 @@ export function WeekReview({ onClose }: { onClose: () => void }) {
 }
 
 /** Bereich auf der Übersicht mit beiden Rückblicken. */
-export function ReviewArea({ onDiary, onMonth }: { onDiary: () => void; onMonth: () => void }) {
+export function ReviewArea({ startOpen, onDiary, onMonth }: { startOpen?: boolean; onDiary: () => void; onMonth: () => void }) {
   const { today } = useServices();
   const { data } = useStore();
   const [show, setShow] = useState<'day' | 'week' | null>(null);
   const iso = toISODate(today());
   const closed = data.journal[iso]?.closed;
   return (
-    <Area kind="review" icon="book" title="Rückblick">
-      {closed && <p className="stat">Heute abgeschlossen ✓</p>}
+    <>
+    <Fold kind="review" icon="book" title="Rückblick" sub={closed ? 'Heute abgeschlossen ✓' : 'Tag, Woche, Monat'} startOpen={startOpen}>
       <div className="actions">
         <button className="btn small" onClick={() => setShow('day')}>{closed ? 'Tag noch einmal ansehen' : 'Tag abschließen'}</button>
         <button className="btn small" onClick={() => setShow('week')}>Woche abschließen</button>
         <button className="btn small" onClick={onDiary}>Tagebuch</button>
         <button className="btn small" onClick={onMonth}>Monatsübersicht</button>
       </div>
+    </Fold>
       {show === 'day' && <DayReview date={iso} onClose={() => setShow(null)} />}
       {show === 'week' && <WeekReview onClose={() => setShow(null)} />}
-    </Area>
+    </>
   );
 }
 

@@ -5,7 +5,7 @@ import { emptyData } from '../../src/domain/types';
 import { makeServices, renderWith } from './helpers';
 
 beforeEach(() => localStorage.clear());
-const click = (name: string) => userEvent.click(screen.getByRole('button', { name }));
+const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 
 test('Monatsübersicht öffnen, blättern, leerer Monat', async () => {
   const d = emptyData(0);
@@ -15,6 +15,7 @@ test('Monatsübersicht öffnen, blättern, leerer Monat', async () => {
   d.routines.r = { id: 'r', updatedAt: 1, title: 'Lesen', weekdays: [0, 1, 2, 3, 4, 5, 6], order: 0 };
   d.routineChecks['r_2026-12-20'] = { id: 'r_2026-12-20', routineId: 'r', date: '2026-12-20', done: true, updatedAt: 1 };
   renderWith(<App />, makeServices({ data: d }).services);
+  await click(/^Rückblick/);
   await click('Monatsübersicht');
   expect(screen.getByRole('heading', { level: 1, name: 'Monatsübersicht' })).toBeInTheDocument();
   expect(screen.getByText('Dezember 2026')).toBeInTheDocument();

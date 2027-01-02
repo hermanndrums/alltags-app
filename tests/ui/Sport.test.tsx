@@ -76,6 +76,7 @@ test('eigene Übung anlegen', async () => {
 test('Plan bearbeiten: Tag wählen, Übung gegen Bandvariante tauschen, speichern', async () => {
   const { get } = open(emptyData(0));
   await click('Sport');
+  await click(/^Ganzkörper/);
   await click('Bearbeiten: Ganzkörper');
   await click('Mittwoch', dialog());
   await userEvent.selectOptions(within(dialog()).getByLabelText('Variante für Übung 1'), 'kniebeuge-band');
@@ -94,6 +95,7 @@ test('Plan ohne Übungen lässt sich nicht speichern; mitgelieferter Plan lässt
   await click('Speichern', dialog());
   expect(within(dialog()).getByRole('alert')).toBeInTheDocument();
   await click('Schließen', dialog());
+  await click(/^Laufband .*Übung/);
   await click('Bearbeiten: Laufband');
   await click('Plan löschen', dialog());
   await click('Ja, löschen', dialog());
@@ -165,6 +167,7 @@ test('Zeitübung zählt herunter und hakt den Satz selbst ab', async () => {
 
 test('auf morgen verschieben', async () => {
   const { get } = open();
+  await click(/^Ganzkörper/);
   await click('Auf morgen: Ganzkörper');
   expect(get().planDays[`start-ganz_${D}`].on).toBe(false);
   expect(get().planDays['start-ganz_2026-12-22'].on).toBe(true);
@@ -174,17 +177,20 @@ test('auf morgen verschieben', async () => {
 test('einplanen, verschieben und ausfallen lassen bleibt in der App, nichts geht an Google Kalender', async () => {
   const { get, calendar } = open(emptyData(0));
   await click('Sport');
+  await click(/^Ganzkörper/);
   await click('Einplanen: Ganzkörper');
   expect(within(dialog()).queryByText(/Kalender/)).not.toBeInTheDocument();
   fireEvent.change(within(dialog()).getByLabelText(/Uhrzeit/), { target: { value: '17:00' } });
   await click('Einplanen', dialog());
   expect(get().planDays[`start-ganz_${D}`]).toMatchObject({ on: true, time: '17:00' });
-  await click('Übersicht');
+  await click('Heute');
+  await click(/^Ganzkörper/);
   await click('Verschieben: Ganzkörper');
   fireEvent.change(within(dialog()).getByLabelText('Tag'), { target: { value: '2026-12-23' } });
   await click('Speichern', dialog());
   expect(get().planDays['start-ganz_2026-12-23']).toMatchObject({ on: true, time: '17:00' });
   await click(/^Mittwoch, 23/);
+  await click(/^Ganzkörper/);
   await click('Verschieben: Ganzkörper');
   await click('Diesmal ausfallen lassen', dialog());
   expect(get().planDays['start-ganz_2026-12-23'].on).toBe(false);
@@ -194,7 +200,8 @@ test('einplanen, verschieben und ausfallen lassen bleibt in der App, nichts geht
 test('Lücke zwischen Stunden schlägt den kurzen Ausgleich vor', async () => {
   const ev = (id: string, a: string, b: string) => ({ id, calendarId: 'p', title: 'Unterricht: A', start: atTime(D, a), end: atTime(D, b), allDay: false });
   open(emptyData(0), [ev('1', '14:00', '14:45'), ev('2', '15:00', '15:45')]);
-  await userEvent.click(await screen.findByRole('button', { name: /min Musiker-Ausgleich/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'frei 14:45–15:00' }));
+  await click(/min Musiker-Ausgleich/);
   expect(within(dialog()).getByText('Übung 1 von 5')).toBeInTheDocument();
 });
 

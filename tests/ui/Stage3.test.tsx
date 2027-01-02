@@ -20,6 +20,7 @@ beforeEach(() => localStorage.clear());
 
 test('Tagesrückblick: verschieben, streichen, rückgängig, Tagebuch speichern', async () => {
   const { get } = open((d) => { for (const t of [task('Noten', D), task('Mails', D), task('Post', D), task('Fertig', D, { done: true })]) d.tasks[t.id] = t; });
+  await click(/^Rückblick/);
   await click('Tag abschließen');
   expect(within(dialog()).getByRole('list', { name: 'Geschafft' })).toHaveTextContent('Fertig');
   await click('Morgen: Noten', dialog());
@@ -39,6 +40,7 @@ test('Tagesrückblick: verschieben, streichen, rückgängig, Tagebuch speichern'
 
 test('Tagebuchtext bleibt auch beim Schließen mit Esc erhalten', async () => {
   const { get } = open();
+  await click(/^Rückblick/);
   await click('Tag abschließen');
   await userEvent.type(within(dialog()).getByLabelText('Was ist heute passiert?'), 'Probe');
   await userEvent.keyboard('{Escape}');
@@ -47,6 +49,7 @@ test('Tagebuchtext bleibt auch beim Schließen mit Esc erhalten', async () => {
 
 test('mit dem Kalender verknüpfte Aufgaben werden nicht still verschoben', async () => {
   const { get } = open((d) => { d.tasks.T = task('T', D, { time: '14:00', calendarEventId: 'ev' }); });
+  await click(/^Rückblick/);
   await click('Tag abschließen');
   expect(within(dialog()).queryByRole('button', { name: 'Morgen: T' })).not.toBeInTheDocument();
   expect(within(dialog()).queryByRole('button', { name: 'Alles auf morgen' })).not.toBeInTheDocument();
@@ -80,6 +83,7 @@ test('Wochenrückblick führt durch vier Schritte', async () => {
 
 test('Wochenrückblick unter der Woche zeigt auch Liegengebliebenes von gestern', async () => {
   open((d) => { d.tasks.Gestern = task('Gestern', D); d.tasks.Heute = task('Heute', '2026-12-22'); }, new Date(2026, 11, 22, 12));
+  await click(/^Rückblick/);
   await click('Woche abschließen');
   await click('Weiter', dialog());
   expect(within(dialog()).getByText('Gestern')).toBeInTheDocument();
@@ -108,6 +112,7 @@ test('Übe-Timer läuft weiter, übersteht Neuladen und speichert Zeit und Notiz
     vi.setSystemTime(new Date(2026, 11, 21, 12));
     const { get, unmount, services } = open((d) => { d.pieces.p = { id: 'p', updatedAt: 1, title: 'Rosanna', composer: 'Toto', status: 'lerne', note: '' }; });
     fireEvent.click(screen.getByRole('button', { name: 'Üben' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Rosanna/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Üben: Rosanna' }));
     vi.setSystemTime(new Date(2026, 11, 21, 12, 25));
     unmount();
@@ -118,7 +123,7 @@ test('Übe-Timer läuft weiter, übersteht Neuladen und speichert Zeit und Notiz
     fireEvent.change(screen.getByLabelText('Woran hast du gearbeitet?'), { target: { value: 'Shuffle' } });
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     expect(Object.values(get().practice)).toEqual([expect.objectContaining({ date: D, minutes: 25, note: 'Shuffle', pieceId: 'p' })]);
-    expect(screen.getByText('Diese Woche: 25 min an 1 Tag')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Übe-Timer' })).toHaveTextContent('25 min diese Woche, an 1 Tag');
     expect(screen.queryByRole('button', { name: 'Fertig' })).not.toBeInTheDocument();
   } finally { vi.useRealTimers(); }
 });
@@ -129,6 +134,7 @@ test('Repertoire: Stück anlegen und Stand ändern', async () => {
   await click('Stück hinzufügen');
   await userEvent.type(within(dialog()).getByLabelText('Titel'), 'Take Five');
   await click('Speichern', dialog());
+  await click(/^Take Five/);
   await userEvent.selectOptions(screen.getByLabelText('Stand: Take Five'), 'vorspiel');
   expect(Object.values(get().pieces)[0]).toMatchObject({ title: 'Take Five', status: 'vorspiel' });
 });

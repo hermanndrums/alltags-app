@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { useEvents, useServices, useStore } from './useStore';
 import { addDays, hhmm, mondayOf, parseISODate, toISODate, weekDates } from '../domain/dates';
 import { tasksForDay, overdueTasks } from '../domain/tasks';
@@ -11,6 +11,7 @@ import { noteToTask, patchTask, toggleRoutine } from './actions';
 import { openInbox } from './inbox';
 import { TrainingToday } from './TrainingToday';
 import { Area } from './Area';
+import { Expand, Fold } from './Expand';
 import { ReviewArea } from './Review';
 import { TaskRow } from './TaskRow';
 import TaskEditor from './TaskEditor';
@@ -24,7 +25,7 @@ type Editor = { taskId?: string; initial?: Partial<Task>; asEvent?: boolean };
 const long = (iso: string) => parseISODate(iso).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /** Übersicht: Tagesleiste, Schnelleingabe und alle Bereiche eines Tages auf einer Seite. */
-export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { onOpen?: (page: 'routinen' | 'eingang' | 'tagebuch' | 'monat') => void; onStart?: (p: Plan, date: string) => void }) {
+export default function TodayView({ notice, onOpen = () => {}, onStart = () => {} }: { notice?: ReactNode; onOpen?: (page: 'routinen' | 'eingang' | 'tagebuch' | 'monat') => void; onStart?: (p: Plan, date: string) => void }) {
   const { today } = useServices();
   const { data, update, readOnly } = useStore();
   const todayIso = toISODate(today());
@@ -58,19 +59,30 @@ export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { o
   const notes = openInbox(data);
   // Abends steht der Rückblick oben, bis der Tag abgeschlossen ist.
   const evening = today().getHours() >= 18 && !data.journal[todayIso]?.closed;
-  const review = isToday && <ReviewArea key="review" onDiary={() => onOpen('tagebuch')} onMonth={() => onOpen('monat')} />;
+  const review = isToday && <ReviewArea key="review" startOpen={evening} onDiary={() => onOpen('tagebuch')} onMonth={() => onOpen('monat')} />;
   const short = isToday ? plans(data).find((p) => p.short) : undefined;
   const shortMin = short ? estimateMinutes(data, short) : 0;
+
+  // Wischen blättert wochenweise; senkrechtes Wischen bleibt Scrollen.
+  const touch = useRef<{ x: number; y: number } | null>(null);
+  const swipeEnd = (e: React.TouchEvent) => {
+    const from = touch.current, t = e.changedTouches[0];
+    touch.current = null;
+    if (!from || !t) return;
+    const dx = t.clientX - from.x;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > 2 * Math.abs(t.clientY - from.y)) show(addDays(days[0], dx < 0 ? 7 : -7));
+  };
 
   return (
     <>
       <div className="day-title">
-        <h1>{isToday ? `Heute, ${parseISODate(date).toLocaleDateString('de-DE', { day: 'numeric', month: 'long' })}` : long(date)}</h1>
-        {!isToday && <button className="btn" onClick={() => setPicked(null)}>Zurück zu heute</button>}
+        <h1>{parseISODate(date).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric' })}<span className="wide-only">&nbsp;{parseISODate(date).toLocaleDateString('de-DE', { month: 'long' })}</span></h1>
       </div>
+      {notice}
 
-      <div className="daybar" role="group" aria-label="Tag auswählen">
-        <button className="iconbtn" aria-label="Vorige Woche" onClick={() => show(addDays(days[0], -7))}><Icon name="left" /><span>Vorige Woche</span></button>
+      <div className="daybar" role="group" aria-label="Tag auswählen"
+        onTouchStart={(e) => { touch.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null; }} onTouchEnd={swipeEnd}>
+        <button className="iconbtn" aria-label="Vorige Woche" onClick={() => show(addDays(days[0], -7))}><Icon name="left" /></button>
         {days.map((d) => {
           const n = planned(d);
           const text = n ? `${n} geplant` : 'frei';
@@ -79,14 +91,16 @@ export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { o
               aria-label={`${long(d)}, ${text}`} onClick={() => show(d)}>
               <span>{parseISODate(d).toLocaleDateString('de-DE', { weekday: 'short' })}</span>
               <b>{parseISODate(d).getDate()}</b>
-              <span className="cnt">{text}</span>
+              <i className={n ? 'mark' : 'mark none'} />
             </button>
           );
         })}
-        <button className="iconbtn" aria-label="Nächste Woche" onClick={() => show(addDays(days[0], 7))}><span>Nächste Woche</span><Icon name="right" /></button>
+        <button className="iconbtn" aria-label="Nächste Woche" onClick={() => show(addDays(days[0], 7))}><Icon name="right" /></button>
       </div>
 
-      <div className="quick-inline"><QuickEntry defaultDate={date} onDone={reload} /></div>
+      {!isToday && <button className="btn back" onClick={() => setPicked(null)}>Zurück zu heute</button>}
+
+      <div className="quick-inline"><QuickEntry compact defaultDate={date} onDone={reload} /></div>
 
       {evening && review}
 
@@ -102,46 +116,45 @@ export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { o
         </section>
       )}
 
-      <TrainingToday date={date} onStart={onStart} />
-
-      <div className="areas">
-        <Area kind="events" icon="cal" title="Termine" action="Termin hinzufügen" disabled={readOnly} onAction={() => setEditor({ initial: { date }, asEvent: true })}>
+      <div className="cols">
+        <div className="col">
+        <Area kind="events" icon="cal" title="Termine" count={events.length ? String(events.length) : undefined} action="Termin hinzufügen" disabled={readOnly} onAction={() => setEditor({ initial: { date }, asEvent: true })}>
           {error && <p className="hint">Termine konnten nicht geladen werden.</p>}
           {!error && events.length === 0 && <p className="hint">Keine Termine.</p>}
           {events.filter((e) => e.allDay).map((e) => <EventRow key={e.id} ev={e} boardUrl={data.settings.boardUrl} />)}
           {items.map((it) => it.ev ? (
             <EventRow key={it.ev.id} ev={it.ev} boardUrl={data.settings.boardUrl} />
           ) : (
-            <div className="ev gap" key={`gap-${it.at}`}>
-              <span>frei {hhmm(it.gap!.start)}–{hhmm(it.gap!.end)}</span>
+            <Expand className="gap" key={`gap-${it.at}`} arrow head={<>frei {hhmm(it.gap!.start)}–{hhmm(it.gap!.end)}</>}>
               <button className="btn small" disabled={readOnly} onClick={() => setEditor({ initial: { date, time: hhmm(it.gap!.start), durationMin: Math.min(30, it.gap!.minutes) } })}>Hier einplanen</button>
               {short && it.gap!.end > today() && it.gap!.minutes >= shortMin && <button className="btn small" onClick={() => onStart(short, date)}>{shortMin} min {short.title}</button>}
-            </div>
+            </Expand>
           ))}
         </Area>
+        <TrainingToday date={date} onStart={onStart} />
+        </div>
 
-        <Area kind="tasks" icon="check" title="Aufgaben" action="Aufgabe hinzufügen" disabled={readOnly} onAction={() => setEditor({ initial: { date } })}>
+        <div className="col">
+        <Area kind="tasks" icon="check" title="Aufgaben" count={todos.length ? `${todos.filter((t) => t.done).length} von ${todos.length}` : undefined} action="Aufgabe hinzufügen" disabled={readOnly} onAction={() => setEditor({ initial: { date } })}>
           {todos.length === 0 && <p className="hint">Nichts eingetragen.</p>}
           {todos.map((t) => <TaskRow key={t.id} task={t} onOpen={(x) => setEditor({ taskId: x.id })} />)}
         </Area>
 
-        <Area kind="routines" icon="repeat" title="Routinen" action="Routinen bearbeiten" actionIcon="edit" onAction={() => onOpen('routinen')}>
+        <Area kind="routines" icon="repeat" title="Routinen" count={routines.length ? `${doneCount} von ${routines.length}` : undefined} action="Routinen bearbeiten" actionIcon="edit" onAction={() => onOpen('routinen')}>
           {routines.length === 0 && <p className="hint">Keine Routinen an diesem Tag.</p>}
-          {routines.map((r) => {
+          {routines.length > 0 && <div className="pills">{routines.map((r) => {
             const done = isRoutineDone(data, r.id, date);
             return (
-              <button key={r.id} className="row plain" aria-pressed={done} disabled={readOnly || date > todayIso} onClick={() => update(toggleRoutine(r.id, date))}>
-                <span className={`box round${done ? ' done' : ''}`}>{done && <Icon name="check" size={18} />}</span>
-                <span className={done ? 'done-text' : ''}>{r.title}</span>
+              <button key={r.id} className={`rpill${done ? ' on' : ''}`} aria-pressed={done} disabled={readOnly || date > todayIso} onClick={() => update(toggleRoutine(r.id, date))}>
+                {done && <Icon name="check" size={18} />}{r.title}
               </button>
             );
-          })}
-          {routines.length > 0 && <p className="hint">{doneCount} von {routines.length} geschafft</p>}
+          })}</div>}
         </Area>
+        </div>
       </div>
 
-      <Area kind="notes" icon="inbox" title={notes.length ? `Eingang: ${notes.length} ${notes.length === 1 ? 'Notiz' : 'Notizen'}` : 'Eingang'}>
-        {notes.length === 0 && <p className="hint">Alles einsortiert.</p>}
+      <Fold kind="notes" icon="inbox" title="Eingang" sub={notes.length ? `${notes.length} ${notes.length === 1 ? 'Notiz' : 'Notizen'} einsortieren` : 'Alles einsortiert'}>
         {notes.slice(0, NOTES_SHOWN).map((n) => (
           <div className="row note" key={n.id}>
             <span className="grow">{n.text}</span>
@@ -152,7 +165,7 @@ export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { o
           </div>
         ))}
         <button className="more" onClick={() => onOpen('eingang')}>Alle Notizen</button>
-      </Area>
+      </Fold>
 
       {!evening && review}
 
@@ -163,24 +176,15 @@ export default function TodayView({ onOpen = () => {}, onStart = () => {} }: { o
 
 function EventRow({ ev, boardUrl }: { ev: CalEvent; boardUrl: string }) {
   const lesson = parseLesson(ev.title);
-  // Farbstreifen zusätzlich zum Text, nur wenn der Termin eine eigene Farbe hat.
-  const style = ev.colorId ? { boxShadow: `inset 6px 0 0 ${colorHex(ev.colorId)}`, paddingLeft: 16 } : undefined;
-  const time = ev.allDay ? 'ganztägig' : hhmm(ev.start);
-  if (!lesson) {
-    return (
-      <div className="ev" style={style}>
-        <span className="time">{time}</span>
-        <span className="title">{ev.title}</span>
-      </div>
-    );
-  }
+  // Farbstreifen zusätzlich zum Text; ohne eigene Farbe zeigt er Unterricht oder Termin an.
+  const bar = <span className="bar" style={ev.colorId ? { background: colorHex(ev.colorId) } : undefined} />;
+  const time = <span className="time">{ev.allDay ? 'ganztägig' : hhmm(ev.start)}</span>;
+  if (!lesson) return <div className="ev">{time}{bar}<span className="title">{ev.title}</span>{!ev.allDay && <span className="sub">bis {hhmm(ev.end)}</span>}</div>;
   const minutes = Math.round((ev.end.getTime() - ev.start.getTime()) / 60_000);
   const sub = lesson.cancelledBy === 'schueler' ? 'Schüler abgesagt' : lesson.cancelledBy === 'lehrer' ? 'Lehrer abgesagt' : `${lesson.kind} · ${minutes} min`;
   return (
-    <a className={`ev lesson${lesson.cancelledBy ? ' cancelled' : ''}`} style={style} href={boardUrl} target="_blank" rel="noreferrer">
-      <span className="time">{time}</span>
-      <span className="grow"><span className="title">{lesson.student}</span><span className="sub">{sub}</span></span>
-      <Icon name="out" size={18} />
+    <a className={`ev lesson${lesson.cancelledBy ? ' cancelled' : ''}`} href={boardUrl} target="_blank" rel="noreferrer">
+      {time}{bar}<span className="title">{lesson.student}</span><span className="sub">{sub}</span>
     </a>
   );
 }

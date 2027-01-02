@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../src/ui/App';
 import { emptyData } from '../../src/domain/types';
@@ -17,7 +17,7 @@ test('nicht angemeldet: Anmeldeknopf statt Navigation', async () => {
 test('angemeldet: Tabs wechseln die Ansicht', async () => {
   const { services } = makeServices();
   renderWith(<App />, services);
-  expect(screen.getByRole('heading', { level: 1, name: 'Heute, 21. Dezember' })).toBeInTheDocument();
+  expect(screen.getByRole('heading', { level: 1, name: 'Montag, 21. Dezember' })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Woche' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Woche' })).toBeInTheDocument();
 });
@@ -35,7 +35,7 @@ test('Eingang zeigt die Zahl offener Notizen', () => {
   d.inbox.weg = { id: 'weg', updatedAt: 1, text: 'x', createdAt: 1, boardNote: false, deleted: true };
   const { services } = makeServices({ data: d });
   renderWith(<App />, services);
-  expect(screen.getByRole('heading', { name: 'Eingang: 3 Notizen' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Eingang\s*3 Notizen/ })).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('Tab-Wechsel springt nach oben', async () => {
@@ -76,8 +76,20 @@ test('der Einstellungen-Knopf ist beschriftet und öffnet die Einstellungen', as
 
 test('von der Übersicht in den Eingang und zurück', async () => {
   renderWith(<App />, makeServices().services);
+  await userEvent.click(screen.getByRole('button', { name: /^Eingang/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Alle Notizen' }));
   expect(screen.getByRole('heading', { level: 1, name: 'Eingang' })).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Übersicht' }));
-  expect(screen.getByRole('heading', { level: 1, name: /^Heute/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Heute' }));
+  expect(screen.getByRole('heading', { level: 1, name: 'Montag, 21. Dezember' })).toBeInTheDocument();
+});
+
+test('Menü: fünf Bereiche, dazu Suchen und Einstellungen; Unterseiten gehören zu „Heute“', async () => {
+  renderWith(<App />, makeServices().services);
+  const nav = screen.getByRole('navigation', { name: 'Bereiche' });
+  expect(within(nav).getAllByRole('button').map((b) => b.textContent)).toEqual(['Heute', 'Woche', 'Sport', 'Üben', 'Listen']);
+  expect(within(nav).getByRole('button', { name: 'Heute' })).toHaveAttribute('aria-current', 'page');
+  await userEvent.click(screen.getByRole('button', { name: 'Routinen bearbeiten' }));
+  expect(within(nav).getByRole('button', { name: 'Heute' })).toHaveAttribute('aria-current', 'true');
+  await userEvent.click(screen.getByRole('button', { name: 'Suchen' }));
+  expect(screen.getByRole('dialog', { name: 'Suchen' })).toBeInTheDocument();
 });

@@ -20,13 +20,14 @@ import { Icon } from './Icon';
 export type Tab = 'heute' | 'woche' | 'sport' | 'ueben' | 'listen' | 'tagebuch' | 'monat' | 'routinen' | 'eingang' | 'einstellungen';
 
 const NAV: { id: Tab; label: string; icon: string }[] = [
-  { id: 'heute', label: 'Übersicht', icon: 'home' },
+  { id: 'heute', label: 'Heute', icon: 'home' },
   { id: 'woche', label: 'Woche', icon: 'cal' },
   { id: 'sport', label: 'Sport', icon: 'sport' },
   { id: 'ueben', label: 'Üben', icon: 'music' },
   { id: 'listen', label: 'Listen', icon: 'list' },
-  { id: 'einstellungen', label: 'Einstellungen', icon: 'gear' },
 ];
+/** Diese Seiten öffnet man von „Heute“ aus; der Menüpunkt bleibt dort hervorgehoben. */
+const UNDER_TODAY: Tab[] = ['tagebuch', 'monat', 'routinen', 'eingang'];
 const TITLES: Record<Tab, string> = { heute: 'Heute', woche: 'Woche', sport: 'Sport', ueben: 'Üben', listen: 'Listen', tagebuch: 'Tagebuch', monat: 'Monatsübersicht', routinen: 'Routinen', eingang: 'Eingang', einstellungen: 'Einstellungen' };
 
 export default function App() {
@@ -63,44 +64,51 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
   // Ein angefangenes Training geht vor, damit keine Sätze verloren gehen.
   const start = (p: Plan, date: string) => { if (!workout) setWorkout(newDraft(p, date)); setTraining(true); };
 
+  const current = (id: Tab) => (tab === id ? 'page' : id === 'heute' && UNDER_TODAY.includes(tab) ? 'true' : undefined);
+  const notice = (
+    <>
+      {readOnly && <div className="banner" role="status">Keine Verbindung – nur Ansicht</div>}
+      {!readOnly && status === 'offline' && <div className="banner" role="status">Keine Verbindung – du kannst weiterarbeiten. Deine Änderungen werden später übertragen.</div>}
+      {!readOnly && status !== 'offline' && (!signedIn || status === 'auth') && (
+        <div className="banner" role="status">
+          <span>Nicht mit Google verbunden – deine Änderungen bleiben auf dem Gerät und werden nach dem Anmelden übertragen.</span>
+          <button className="btn small" onClick={onSignIn}>Bei Google anmelden</button>
+        </div>
+      )}
+      {status === 'error' && <div className="banner" role="status">Speichern bei Google klappt gerade nicht – wird erneut versucht.</div>}
+      {workout && !training && (
+        <div className="banner sport" role="status">
+          <span>Angefangenes Training: {workout.title}</span>
+          <button className="btn sport" onClick={() => setTraining(true)}>Training fortsetzen</button>
+        </div>
+      )}
+      {practice && tab !== 'ueben' && (
+        <div className="banner practice" role="status">
+          <span>{practice.since === null ? 'Übe-Timer pausiert' : 'Übe-Timer läuft'}</span>
+          <button className="btn practice" onClick={() => setTab('ueben')}>Zum Übe-Timer</button>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="app">
-      <header className="top">
+      <header className="side-menu">
         <span className="brand">Mein Alltag</span>
         <nav aria-label="Bereiche">
           {NAV.map((n) => (
-            <button key={n.id} className={`tab${tab === n.id ? ' active' : ''}`} aria-current={tab === n.id ? 'page' : undefined} onClick={() => setTab(n.id)}>
-              <Icon name={n.icon} />{n.label}
-            </button>
+            <button key={n.id} className="tab" aria-current={current(n.id)} onClick={() => setTab(n.id)}><Icon name={n.icon} size={24} /><span>{n.label}</span></button>
           ))}
         </nav>
-        <button className="tab find-top" onClick={() => setSearching(true)}><Icon name="search" />Suchen</button>
+        <div className="tools">
+          <button className="tab" title="Suchen" onClick={() => setSearching(true)}><Icon name="search" size={24} /><span>Suchen</span></button>
+          <button className="tab" title="Einstellungen" aria-current={current('einstellungen')} onClick={() => setTab('einstellungen')}><Icon name="gear" size={24} /><span>Einstellungen</span></button>
+        </div>
       </header>
       <div className="page">
-        {readOnly && <div className="banner" role="status">Keine Verbindung – nur Ansicht</div>}
-        {!readOnly && status === 'offline' && <div className="banner" role="status">Keine Verbindung – du kannst weiterarbeiten. Deine Änderungen werden später übertragen.</div>}
-        {!readOnly && status !== 'offline' && (!signedIn || status === 'auth') && (
-          <div className="banner" role="status">
-            <span>Nicht mit Google verbunden – deine Änderungen bleiben auf dem Gerät und werden nach dem Anmelden übertragen.</span>
-            <button className="btn small" onClick={onSignIn}>Bei Google anmelden</button>
-          </div>
-        )}
-        {status === 'error' && <div className="banner" role="status">Speichern bei Google klappt gerade nicht – wird erneut versucht.</div>}
-        {workout && !training && (
-          <div className="banner sport" role="status">
-            <span>Angefangenes Training: {workout.title}</span>
-            <button className="btn sport" onClick={() => setTraining(true)}>Training fortsetzen</button>
-          </div>
-        )}
-        {practice && tab !== 'ueben' && (
-          <div className="banner practice" role="status">
-            <span>{practice.since === null ? 'Übe-Timer pausiert' : 'Übe-Timer läuft'}</span>
-            <button className="btn practice" onClick={() => setTab('ueben')}>Zum Übe-Timer</button>
-          </div>
-        )}
         <main className="content">
-          {tab !== 'heute' && <h1>{TITLES[tab]}</h1>}
-          {tab === 'heute' && <TodayView onOpen={setTab} onStart={start} />}
+          {tab !== 'heute' && <><h1>{TITLES[tab]}</h1>{notice}</>}
+          {tab === 'heute' && <TodayView notice={notice} onOpen={setTab} onStart={start} />}
           {tab === 'woche' && <WeekView />}
           {tab === 'sport' && <SportView onStart={start} />}
           {tab === 'ueben' && <PracticeView draft={practice} setDraft={setPractice} />}
@@ -112,12 +120,7 @@ function Main({ signedIn, onSignIn }: { signedIn: boolean; onSignIn: () => void 
           {tab === 'einstellungen' && <SettingsView />}
         </main>
       </div>
-      {!readOnly && (
-        <div className={`capture-bar${tab === 'heute' ? ' phone-only' : ''}`}>
-          <button className="capture-btn" onClick={() => setCapture(true)}><Icon name="plus" size={24} />Schnell notieren</button>
-          <button className="find-bar" aria-label="Suchen" title="Suchen" onClick={() => setSearching(true)}><Icon name="search" size={24} /></button>
-        </div>
-      )}
+      {!readOnly && <button className={`fab${tab === 'heute' ? ' phone-only' : ''}`} aria-label="Schnell notieren" onClick={() => setCapture(true)}><Icon name="plus" size={24} />Notieren</button>}
       {workout && training && <WorkoutView draft={workout} setDraft={setWorkout} onPause={() => setTraining(false)} />}
       {searching && <SearchDialog onOpen={setTab} onClose={() => setSearching(false)} />}
       {capture && <CaptureSheet onClose={() => setCapture(false)} />}

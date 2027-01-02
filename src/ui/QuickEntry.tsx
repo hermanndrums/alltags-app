@@ -12,14 +12,15 @@ import { Icon } from './Icon';
 /** undefined = dem Text folgen, null = „Irgendwann“ */
 type Pick = string | null | undefined;
 
-/** Eine Zeile zum Aufschreiben; Tag und Uhrzeit kommen aus dem Text oder von den Knöpfen. */
-export default function QuickEntry({ defaultDate, autoFocus, onDone }: { defaultDate: string; autoFocus?: boolean; onDone?: () => void }) {
+/** Eine Zeile zum Aufschreiben; Tag und Uhrzeit kommen aus dem Text oder von den Knöpfen. „compact“ zeigt die Knöpfe erst beim Schreiben. */
+export default function QuickEntry({ defaultDate, autoFocus, compact, onDone }: { defaultDate: string; autoFocus?: boolean; compact?: boolean; onDone?: () => void }) {
   const { calendar, today } = useServices();
   const { update, readOnly } = useStore();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const saved = useRef(false);
   const [text, setText] = useState('');
+  const [open, setOpen] = useState(!compact);
   const [pick, setPick] = useState<Pick>(undefined);
   const [otherDay, setOtherDay] = useState(false);
   const [note, setNote] = useState(false);
@@ -56,6 +57,7 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
     setCal(false);
     setOnce(false);
     setColorId(undefined);
+    if (compact) setOpen(false);
   }
   const refuse = (msg: string) => { setError(msg); input.current?.focus(); };
 
@@ -102,13 +104,14 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
   return (
     <div className="quick">
       <form onSubmit={save} aria-busy={busy}>
-        <label htmlFor={id} className="quick-label">Was möchtest du festhalten?</label>
+        <label htmlFor={id} className={compact ? 'sr-only' : 'quick-label'}>Was möchtest du festhalten?</label>
         <div className="quick-line">
           <input id={id} ref={input} value={text} autoFocus={autoFocus} disabled={readOnly} autoComplete="off" enterKeyHint="done"
-            placeholder="z. B. Saiten kaufen morgen 9 Uhr" onChange={(e) => { setText(e.target.value); setError(''); setMessage(''); }} />
+            placeholder={compact ? 'Was möchtest du festhalten? Zum Beispiel: Saiten kaufen morgen 9 Uhr' : 'z. B. Saiten kaufen morgen 9 Uhr'}
+            onFocus={() => setOpen(true)} onChange={(e) => { setOpen(true); setText(e.target.value); setError(''); setMessage(''); }} />
           <button type="submit" className="btn primary" disabled={readOnly || busy}>Eintragen</button>
         </div>
-        <div className="qchips" role="group" aria-label="Wann und wohin">
+        {open && <div className="qchips" role="group" aria-label="Wann und wohin">
           {chip(isToday ? withTime('Heute') : 'Heute', isToday, () => choose(todayIso))}
           {chip(isTomorrow ? withTime('Morgen') : 'Morgen', isTomorrow, () => choose(tomorrow))}
           {chip(other && date ? withTime(day(date)) : 'Anderer Tag', other, () => choose(date || defaultDate, { other: true }))}
@@ -117,8 +120,8 @@ export default function QuickEntry({ defaultDate, autoFocus, onDone }: { default
           {chip('In Google Kalender', cal && !note && date !== null, () => { setCal(!cal); setError(''); }, true, note || date === null)}
           {!note && <button type="button" className="qmore" disabled={readOnly} onClick={() => { saved.current = false; setDetails({ title, date, time, durationMin: parts.durationMin ?? DEFAULT_DURATION_MIN, colorId: cal ? colorId : undefined, repeat }); }}>Mehr Angaben</button>}
           {auto.repeat && !note && date !== null && <button type="button" className={`qchip${once ? '' : ' on'}`} aria-pressed={!once} aria-label={`Wiederholt sich: ${repeatLabel(auto.repeat)}`} disabled={readOnly} onClick={() => setOnce(!once)}><Icon name="repeat" size={18} />{repeatLabel(auto.repeat)}</button>}
-        </div>
-        {other && <label className="field quick-day">Tag auswählen<input type="date" value={date ?? ''} onChange={(e) => choose(e.target.value, { other: true })} /></label>}
+        </div>}
+        {open && other && <label className="field quick-day">Tag auswählen<input type="date" value={date ?? ''} onChange={(e) => choose(e.target.value, { other: true })} /></label>}
         {cal && !note && date !== null && <ColorPicker value={colorId} onChange={setColorId} />}
       </form>
       {error && <p className="form-error" role="alert">{error}</p>}

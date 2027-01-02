@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import TodayView from '../../src/ui/TodayView';
 import { emptyData, type AppData, type Task } from '../../src/domain/types';
@@ -32,6 +32,8 @@ test('abgesagte Stunde zeigt „Schüler abgesagt“', async () => {
 test('freie Lücke wird angezeigt', async () => {
   setup(emptyData(0), [ev('1', '14:00', '15:30', 'Unterricht: A'), ev('2', '16:15', '17:00', 'Unterricht: B')]);
   expect(await screen.findByText('frei 15:30–16:15')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Hier einplanen' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'frei 15:30–16:15' }));
   expect(screen.getByRole('button', { name: 'Hier einplanen' })).toBeInTheDocument();
 });
 
@@ -47,7 +49,7 @@ test('Routine abhaken setzt den Haken für heute', async () => {
   const { services } = setup(d);
   await userEvent.click(screen.getByRole('button', { name: /Morgenroutine/ }));
   expect(services.store.get().routineChecks['r_2026-12-21'].done).toBe(true);
-  expect(screen.getByText('1 von 1 geschafft')).toBeInTheDocument();
+  expect(screen.getByText('1 von 1')).toBeInTheDocument();
 });
 
 test('„Auf heute“ holt eine überfällige Aufgabe auf heute', async () => {
@@ -75,8 +77,10 @@ test('„In Kalender eintragen“ legt den Termin an und merkt die ID', async ()
   d.tasks.k = task('Kalender', { id: 'k', time: '11:00', calendarEventId: 'x' });
   d.tasks.o = task('Ohne Zeit', { id: 'o' });
   const { services, calendar } = setup(d);
-  expect(screen.getAllByRole('button', { name: 'In Kalender eintragen' })).toHaveLength(1);
-  expect(screen.getByText('✓ im Kalender')).toBeInTheDocument();
+  expect(screen.getByText('im Kalender')).toBeInTheDocument();
+  for (const n of ['Kalender', 'Ohne Zeit']) await userEvent.click(screen.getByRole('button', { name: n }));
+  expect(screen.queryByRole('button', { name: 'In Kalender eintragen' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Geschenke' }));
   await userEvent.click(screen.getByRole('button', { name: 'In Kalender eintragen' }));
   expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ id: 'g' }));
   expect(services.store.get().tasks.g.calendarEventId).toBe('ev-neu');
@@ -134,6 +138,7 @@ test('Notiz wird mit einem Klick zur Aufgabe für morgen', async () => {
   const d = emptyData(0);
   d.inbox.n = { id: 'n', updatedAt: 1, text: 'Saiten bestellen', createdAt: 1, boardNote: false };
   const { services } = setup(d);
+  await userEvent.click(screen.getByRole('button', { name: /^Eingang/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Morgen erledigen: Saiten bestellen' }));
   expect(Object.values(services.store.get().tasks)).toEqual([expect.objectContaining({ title: 'Saiten bestellen', date: '2026-12-22' })]);
   expect(services.store.get().inbox.n.deleted).toBe(true);
@@ -148,4 +153,57 @@ test('„Termin hinzufügen“ speichert nur zusammen mit dem Kalender', async (
   await userEvent.type(screen.getByLabelText('Uhrzeit'), '09:00');
   await userEvent.click(screen.getByRole('button', { name: 'Speichern + in Kalender' }));
   expect(calendar.createTaskEvent).toHaveBeenCalledWith(expect.objectContaining({ title: 'Zahnarzt', date: D }));
+});
+
+test('Aufgabe antippen zeigt die Aktionen, „Auf morgen“ verschiebt', async () => {
+  const d = emptyData(0);
+  d.tasks.a = task('Mama anrufen', { id: 'a' });
+  d.tasks.k = task('Probe', { id: 'k', time: '18:00', calendarEventId: 'x' });
+  const { services } = setup(d);
+  expect(screen.queryByRole('button', { name: 'Bearbeiten: Mama anrufen' })).not.toBeInTheDocument();
+  const row = screen.getByRole('button', { name: 'Mama anrufen' });
+  await userEvent.click(row);
+  expect(row).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(screen.getByRole('button', { name: 'Bearbeiten: Mama anrufen' }));
+  expect(screen.getByLabelText('Titel')).toHaveValue('Mama anrufen');
+  await userEvent.click(screen.getByRole('button', { name: 'Schließen' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Auf morgen: Mama anrufen' }));
+  expect(services.store.get().tasks.a.date).toBe('2026-12-22');
+  // Verknüpfte Aufgaben nur über den Editor verschieben, sonst passt der Kalendertermin nicht mehr.
+  await userEvent.click(screen.getByRole('button', { name: 'Probe' }));
+  expect(screen.queryByRole('button', { name: 'Auf morgen: Probe' })).not.toBeInTheDocument();
+});
+
+test('Wischen über die Wochenleiste blättert, ein kurzer Tipp nicht', () => {
+  setup();
+  const bar = screen.getByRole('group', { name: 'Tag auswählen' });
+  const swipe = (from: number, to: number, y = 0) => { fireEvent.touchStart(bar, { touches: [{ clientX: from, clientY: 0 }] }); fireEvent.touchEnd(bar, { changedTouches: [{ clientX: to, clientY: y }] }); };
+  swipe(200, 180);
+  swipe(200, 120, 200);
+  expect(screen.getByRole('heading', { level: 1, name: 'Montag, 21. Dezember' })).toBeInTheDocument();
+  swipe(250, 100);
+  expect(screen.getByRole('heading', { level: 1, name: 'Montag, 28. Dezember' })).toBeInTheDocument();
+  swipe(100, 250);
+  expect(screen.getByRole('heading', { level: 1, name: 'Montag, 21. Dezember' })).toBeInTheDocument();
+});
+
+test('Schnelleingabe auf der Übersicht zeigt ihre Knöpfe erst beim Schreiben', async () => {
+  setup();
+  expect(screen.queryByRole('button', { name: 'Nur Notiz' })).not.toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Was möchtest du festhalten?'), 'Saiten');
+  await userEvent.click(screen.getByRole('button', { name: 'Nur Notiz' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Eintragen' }));
+  expect(screen.queryByRole('button', { name: 'Nur Notiz' })).not.toBeInTheDocument();
+  expect(screen.getByText('Im Eingang notiert.')).toBeInTheDocument();
+});
+
+test('abends ist der Rückblick schon offen, tagsüber zu', async () => {
+  const s = makeServices();
+  const { unmount } = renderWith(<TodayView />, s.services);
+  expect(screen.queryByRole('button', { name: 'Tag abschließen' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /^Rückblick/ }));
+  expect(screen.getByRole('button', { name: 'Tag abschließen' })).toBeInTheDocument();
+  unmount();
+  renderWith(<TodayView />, { ...s.services, today: () => new Date(2026, 11, 21, 19) });
+  expect(screen.getByRole('button', { name: 'Tag abschließen' })).toBeInTheDocument();
 });

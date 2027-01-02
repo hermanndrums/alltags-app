@@ -197,3 +197,12 @@ Jede Stufe ist für sich nutzbar.
 ## Dem Entwickler überlassen
 
 - Framework und Bibliotheken (Vorschlag: TypeScript, React, Vite, PWA-Plugin), Styling, genaue Handy-Darstellung der Wochenansicht, Struktur der JSON-Datei, Tests.
+
+## Aufgeräumtes Layout (30.12.2026)
+
+- Menü: Heute, Woche, Sport, Üben, Listen. Am Handy unten, ab 900 px links; Suchen und Einstellungen am Handy oben rechts, am PC unten im Menü. „Notieren“ schwebt unten rechts.
+- Bereiche ohne Rahmen und Farbbalken; die Farbe steckt im Symbol. Neben der Überschrift steht eine kurze Zahl.
+- Zeilen zeigen nur das Wichtigste. Antippen klappt die selteneren Aktionen auf (`Expand`): Bearbeiten, Auf morgen, In Kalender eintragen, Einplanen. Mit dem Kalender verknüpfte Aufgaben haben kein „Auf morgen“, damit der Termin nicht zurückbleibt.
+- Eingang und Rückblick sind je eine Zeile (`Fold`). Ab 18 Uhr steht der Rückblick offen oben, bis der Tag abgeschlossen ist.
+- Wochenleiste: Punkt statt Zahl, am Handy blättert Wischen die Woche; für Tastatur und Vorlesehilfe bleiben die Knöpfe.
+- Die Wochenansicht ist erst ab 1100 px siebenspaltig, weil links das Menü steht.

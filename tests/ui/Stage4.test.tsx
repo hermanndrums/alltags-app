@@ -44,6 +44,7 @@ test('Schnelleingabe legt eine wiederkehrende Aufgabe an, abwählbar', async () 
 test('Editor: Wiederholung mit eigenem Abstand, Vorschau und Abhaken', async () => {
   const { tasks } = open((d) => { d.tasks.Saiten = task('Saiten'); });
   await click('Saiten');
+  await click('Bearbeiten: Saiten');
   await userEvent.selectOptions(within(dialog()).getByLabelText('Wiederholen'), 'Eigener Takt');
   const n = within(dialog()).getByLabelText('Alle');
   await userEvent.clear(n);
@@ -59,6 +60,7 @@ test('Editor: Wiederholung mit eigenem Abstand, Vorschau und Abhaken', async () 
 test('Editor: neuer Tag verlegt den Takt, nur Titel ändern nicht', async () => {
   const { get } = open((d) => { d.tasks.T = task('T', { repeat: { ...weekly, from: '2026-12-20', slot: '2026-12-20' } }); });
   await click('T');
+  await click('Bearbeiten: T');
   await userEvent.type(within(dialog()).getByLabelText('Titel'), 'x');
   await click('Speichern', dialog());
   expect(get().tasks.T.repeat!.slot).toBe('2026-12-20');
@@ -67,6 +69,7 @@ test('Editor: neuer Tag verlegt den Takt, nur Titel ändern nicht', async () => 
 test('Editor: dieses Mal auslassen oder Serie löschen', async () => {
   const { get, tasks } = open((d) => { d.tasks.T = task('T', { repeat: weekly }); });
   await click('T');
+  await click('Bearbeiten: T');
   await click('Dieses Mal auslassen', dialog());
   expect(get().tasks.T.deleted).toBe(true);
   expect(tasks().filter((t) => !t.deleted).map((t) => t.date)).toEqual(['2026-12-28']);
@@ -75,6 +78,7 @@ test('Editor: dieses Mal auslassen oder Serie löschen', async () => {
 test('Tagesrückblick: Wiederkehrendes auslassen und rückgängig', async () => {
   const { tasks } = open((d) => { d.tasks.T = task('T', { repeat: weekly }); });
   const live = () => tasks().filter((t) => !t.deleted).map((t) => t.date);
+  await click(/^Rückblick/);
   await click('Tag abschließen');
   await click('Auslassen: T', dialog());
   expect(live()).toEqual(['2026-12-28']);
